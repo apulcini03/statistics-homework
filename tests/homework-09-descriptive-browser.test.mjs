@@ -25,7 +25,7 @@ const snapshot = () => browser.evaluate(`({
 })`);
 const chart = () => browser.evaluate(`(() => {
   const c = Chart.getChart('dataset-scatter');
-  return { id: c.id, type: c.config.type, datasets: c.data.datasets.map(d => ({ data: d.data, showLine: d.showLine })),
+  return { id: c.id, type: c.config.type, datasets: c.data.datasets.filter(d => d.label === 'Active observations (X, Y)').map(d => ({ data: d.data, showLine: d.showLine })),
     xType: c.options.scales.x.type, yType: c.options.scales.y.type,
     xLabel: c.options.scales.x.title.text, yLabel: c.options.scales.y.title.text,
     xMin: c.scales.x.min, yMin: c.scales.y.min, instances: Object.keys(Chart.instances).length,

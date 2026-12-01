@@ -23,8 +23,8 @@ const snapshot = () => browser.evaluate(`({
   table: document.getElementById('observations-body').textContent,
   chart: typeof Chart === 'undefined' ? null : (() => {
     const c = Chart.getChart('dataset-scatter');
-    return { id: c.id, type: c.config.type, data: c.data.datasets.map(d => d.data),
-      lines: c.data.datasets.map(d => d.showLine), instances: Object.keys(Chart.instances).length };
+    return { id: c.id, type: c.config.type, data: c.data.datasets.filter(d => d.label === 'Active observations (X, Y)').map(d => d.data),
+      lines: c.data.datasets.filter(d => d.label === 'Active observations (X, Y)').map(d => d.showLine), instances: Object.keys(Chart.instances).length };
   })()
 })`);
 

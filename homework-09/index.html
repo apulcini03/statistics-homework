@@ -32,13 +32,28 @@
       margin: 12px 0; padding: 12px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; background: white; }
     #load-example { max-width: 100%; white-space: normal; }
     #active-dataset-source { font-weight: bold; }
+    #regression-equation, #inverse-regression-equation { font-weight: bold; }
+    #residual-control, #horizontal-residual-control { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0; }
+    #show-residuals, #show-horizontal-residuals { flex: 0 0 auto; margin-top: 6px; }
+    @media (max-width: 900px) {
+      .regression-predictions, .regression-predictions caption, .regression-predictions tbody { display: block; width: 100%; }
+      .regression-predictions thead { display: none; }
+      .regression-predictions tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid #cbd5e1; margin-bottom: 12px; }
+      .regression-predictions td { display: block; min-width: 0; border: 0; }
+      .regression-predictions td:first-child { grid-column: 1 / -1; }
+      .regression-predictions td::before { content: attr(data-label); display: block; font-weight: bold; }
+    }
+    @media (max-width: 400px) {
+      .regression-predictions tbody tr { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>HW 8 — Correlation &amp; Linear Regression</h1>
     <p>Statistics for Cybersecurity</p>
-    <p>Step 3 of 8 — Pearson Correlation</p>
+    <p>Step 5 of 8 — Regression of X on Y</p>
   </header>
   <main>
     <a href="../index.html" class="homework-button">← Back to homepage</a>
@@ -46,7 +61,7 @@
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
       <p>Explore linear association between paired observations, fit ordinary least squares lines in both directions, and examine the connection between correlation, regression and independence.</p>
-      <p>Edit paired numeric data, inspect descriptive statistics and Pearson correlation, and explore their scatter plot. The default dataset is Synthetic illustrative data. Fitted regression lines, identity verification and simulations are not yet implemented.</p>
+      <p>Edit paired numeric data, inspect descriptive statistics and Pearson correlation, and fit ordinary least squares in both directions. The default dataset is Synthetic illustrative data. The slope-product identity verification and simulations are not yet implemented.</p>
       <nav aria-label="Page sections">
         <ul>
           <li><a href="#dataset">Dataset &amp; Descriptive Statistics</a></li>
@@ -108,10 +123,14 @@
       </table>
 
       <h3>Scatter plot</h3>
-      <p>All active observations are plotted at their real X and Y coordinates on linear numeric axes. No points are subsampled, no coordinates are normalized, and no fitted lines are shown. Hover over a point to inspect its coordinates. Overlapping observations may appear as a single point.</p>
+      <p>All active observations are plotted at their real X and Y coordinates on linear numeric axes. No points are subsampled and no coordinates are normalized. Each defined OLS line is shown: Y on X in solid orange, X on Y in dashed teal. Hover over a point to inspect its coordinates. Overlapping observations may appear as a single point.</p>
+      <label id="residual-control" for="show-residuals"><input type="checkbox" id="show-residuals" aria-describedby="regression-chart-note">Show vertical residuals</label>
+      <p id="regression-chart-note"></p>
+      <label id="horizontal-residual-control" for="show-horizontal-residuals"><input type="checkbox" id="show-horizontal-residuals" aria-describedby="inverse-regression-chart-note">Show horizontal residuals</label>
+      <p id="inverse-regression-chart-note"></p>
       <p id="chart-warning" role="status"></p>
       <div class="scatter-container">
-        <canvas id="dataset-scatter" role="img" aria-label="Scatter plot of active observations: X horizontally and Y vertically" aria-describedby="table-note chart-warning">The active observation table provides the plotted coordinates.</canvas>
+        <canvas id="dataset-scatter" role="img" aria-label="Active observations and both OLS lines, with optional vertical and horizontal residuals: X horizontally and Y vertically" aria-describedby="table-note chart-warning regression-chart-note inverse-regression-chart-note">The observation and two regression tables provide the plotted coordinates.</canvas>
       </div>
     </section>
 
@@ -156,7 +175,7 @@
       <button type="button" id="load-example">Load Synthetic Example</button>
       <p id="example-feedback" role="status"></p>
       <p id="example-description"></p>
-      <p><a href="#dataset">Inspect the active observations and scatter plot</a>. The scatter plot remains the main visualization; no regression lines are fitted.</p>
+      <p><a href="#dataset">Inspect the active observations and scatter plot</a>. The same plot shows both defined OLS fits and independently selectable vertical and horizontal residuals.</p>
     </section>
 
     <section class="card" aria-labelledby="regression-yx">
@@ -166,7 +185,32 @@
       <p class="formula">b = b_YX = Sxy / Sxx</p>
       <p class="formula">a = ȳ − bx̄</p>
       <p>The unique slope and intercept require Sxx &gt; 0. The squared vertical residuals are (y_i − ŷ_i)².</p>
-      <p class="status">Regression of Y on X: not yet implemented.</p>
+      <p class="formula">ŷ_i = a + bx_i; residual_i = y_i − ŷ_i</p>
+      <p class="formula">SSE = Σ(y_i − ŷ_i)²; SST = Syy; SSR = Σ(ŷ_i − ȳ)²</p>
+      <p class="formula">R² = 1 − SSE / SST, when SST &gt; 0</p>
+      <p>SSE is accumulated directly from the residuals, not obtained by subtracting large sums of squares. A constant X makes the ordinary fit Undefined. If Y is constant and X varies, the horizontal fit is Defined, but R² is Undefined because SST = 0.</p>
+      <h3>Active OLS fit — Y as response, X as explanatory variable</h3>
+      <p id="regression-equation"></p>
+      <dl class="statistics" id="regression-results" aria-live="polite">
+        <div><dt>Model status</dt><dd id="regression-status"></dd></div>
+        <div><dt>Intercept a</dt><dd id="regression-a"></dd></div>
+        <div><dt>Slope b</dt><dd id="regression-b"></dd></div>
+        <div><dt>SSE — residual sum of squares</dt><dd id="regression-SSE"></dd></div>
+        <div><dt>SST — total sum of squares</dt><dd id="regression-SST"></dd></div>
+        <div><dt>SSR — explained sum of squares</dt><dd id="regression-SSR"></dd></div>
+        <div><dt>R²</dt><dd id="regression-rSquared"></dd></div>
+      </dl>
+      <p id="regression-interpretation"></p>
+      <p id="regression-checks"></p>
+      <p>Coefficients and metrics retain double precision internally. The equation, predictions, residuals and metrics display up to 12 significant digits. Predictions use the equivalent centered form ȳ + b(x_i − x̄); residuals use (y_i − ȳ) − b(x_i − x̄) before adding back a large response offset. Subtracting rounded table values may therefore lose precision that is retained in the residual column. Overflow, underflow, unsupported subnormal results or excessive mean rounding make the fit Unavailable, without fabricating coefficients or residuals.</p>
+      <h3>Predictions and vertical residuals</h3>
+      <p id="regression-table-note"></p>
+      <table id="regression-table" class="observations regression-predictions" aria-describedby="regression-table-note">
+        <caption>OLS Y on X — active predictions and residuals</caption>
+        <thead><tr><th scope="col">Observation</th><th scope="col">Observed X</th><th scope="col">Observed Y</th><th scope="col">Predicted Y</th><th scope="col">Residual</th></tr></thead>
+        <tbody id="regression-body"></tbody>
+      </table>
+      <p><a href="#dataset">Inspect the fitted line and toggle vertical residuals on the scatter plot</a>. The Y on X line spans only the observed X range.</p>
     </section>
 
     <section class="card" aria-labelledby="regression-xy">
@@ -176,7 +220,35 @@
       <p class="formula">d = b_XY = Sxy / Syy</p>
       <p class="formula">c = x̄ − dȳ</p>
       <p>The unique slope and intercept require Syy &gt; 0. This reverses the response and explanatory roles and changes the quantity minimized. In general, the second fitted line is not obtained by algebraically inverting the first; d is not generally 1/b. With both variances positive, they coincide as geometric lines only for perfect linear correlation.</p>
-      <p class="status">Regression of X on Y: not yet implemented.</p>
+      <p class="formula">x̂_i = c + dy_i; residualX_i = x_i − x̂_i</p>
+      <p class="formula">SSE_X = Σ(x_i − x̂_i)²; SST_X = Sxx; SSR_X = Σ(x̂_i − x̄)²</p>
+      <p class="formula">R²_X = 1 − SSE_X / SST_X, when SST_X &gt; 0</p>
+      <p>SSE_X is accumulated directly from the horizontal residuals. A constant Y makes this ordinary fit Undefined. If X is constant and Y varies, the fit is Defined with d = 0 and c = x̄, while R²_X is Undefined because SST_X = 0.</p>
+      <h3>Active OLS fit — X as response, Y as explanatory variable</h3>
+      <p id="inverse-regression-equation"></p>
+      <dl class="statistics" id="inverse-regression-results" aria-live="polite">
+        <div><dt>Model status</dt><dd id="inverse-regression-status"></dd></div>
+        <div><dt>Intercept c</dt><dd id="inverse-regression-c"></dd></div>
+        <div><dt>Slope d</dt><dd id="inverse-regression-d"></dd></div>
+        <div><dt>SSE_X — residual sum of squares in X</dt><dd id="inverse-regression-SSE"></dd></div>
+        <div><dt>SST_X — total sum of squares in X</dt><dd id="inverse-regression-SST"></dd></div>
+        <div><dt>SSR_X — explained sum of squares in X</dt><dd id="inverse-regression-SSR"></dd></div>
+        <div><dt>R²_X</dt><dd id="inverse-regression-rSquared"></dd></div>
+      </dl>
+      <p id="inverse-regression-interpretation"></p>
+      <p id="inverse-regression-checks"></p>
+      <p>The inverse fit reuses the same descriptive statistics and the verified OLS algorithm with the variable roles exchanged. Predictions use x̄ + d(y_i − ȳ), and horizontal residuals use (x_i − x̄) − d(y_i − ȳ) before adding back a large offset. Internal values retain double precision; displayed coefficients, predictions, residuals and metrics use up to 12 significant digits. Unsupported numerical results are Unavailable, without fabricated numbers or arbitrary clipping.</p>
+      <h3>Predicted X and horizontal residuals</h3>
+      <p id="inverse-regression-table-note"></p>
+      <table id="inverse-regression-table" class="observations regression-predictions" aria-describedby="inverse-regression-table-note">
+        <caption>OLS X on Y — active predictions and horizontal residuals</caption>
+        <thead><tr><th scope="col">Observation</th><th scope="col">Observed X</th><th scope="col">Observed Y</th><th scope="col">Predicted X</th><th scope="col">Residual X</th></tr></thead>
+        <tbody id="inverse-regression-body"></tbody>
+      </table>
+      <h3>Comparing the two regression directions</h3>
+      <p id="regression-comparison">Y on X minimizes squared vertical errors; X on Y minimizes squared horizontal errors. Both pass through (x̄, ȳ) when defined, but they are generally different lines. The X on Y regression is not normally the algebraic inverse of the Y on X regression. Perfect linear relationships, including two distinct observations with both variables varying, give geometric coincidence despite equations written in different directions.</p>
+      <p>The graph always keeps X horizontal and Y vertical. The X on Y fit is drawn parametrically as (x̂(y), y) over the observed Y range. When d = 0, it is the vertical line X = x̄; this includes zero covariance with both variables varying. The drawing does not create Y predictions or refit Y on X.</p>
+      <p><a href="#dataset">Compare the two lines and independently toggle vertical and horizontal residuals</a>. The slope-product identity proof remains reserved for Step 6.</p>
     </section>
 
     <section class="card" aria-labelledby="identity">

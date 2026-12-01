@@ -22,6 +22,7 @@ const CorrelationRegression = (() => {
       description: 'Synthetic illustrative data: Y = X² is deterministic and nonconstant. These variables are dependent despite zero linear correlation. Uncorrelation does not imply independence; a zero sample coefficient alone does not establish a population property.' })
   });
   const pearsonTolerance = 32 * Number.EPSILON;
+  const regressionTolerance = 256 * Number.EPSILON;
 
   function numericalError() {
     return new RangeError('Numerical range or precision limit exceeded. Use less extreme values or rescale the input explicitly. The active dataset has not changed.');
@@ -192,6 +193,115 @@ const CorrelationRegression = (() => {
       reason: '', interpretation: interpretation + ' Even a high absolute correlation does not establish causality.', roundingCorrected });
   }
 
+  // Compensation terms may be subnormal: they are rounding corrections, not
+  // reported statistics. Require finite arithmetic and normal final results.
+  function regressionSum(values) {
+    let sum = 0, correction = 0;
+    for (const value of values) {
+      const next = sum + value;
+      correction += Math.abs(sum) >= Math.abs(value) ? (sum - next) + value : (value - next) + sum;
+      if (!Number.isFinite(next) || !Number.isFinite(correction)) throw numericalError();
+      sum = next;
+    }
+    return checked(sum + correction);
+  }
+
+  function computeRegressionYOnX(input, stats) {
+    const empty = (status, reason, n = null, SST = null) => Object.freeze({
+      status, reason, n, a: null, b: null, predictions: Object.freeze([]), residuals: Object.freeze([]),
+      SSE: null, SST, SSR: null, rSquared: null, rSquaredStatus: status, rSquaredReason: reason,
+      linePoints: Object.freeze([]), checks: Object.freeze({ decomposition: 'unavailable', pearson: 'unavailable' })
+    });
+    let points;
+    try { points = validateDataset(input); }
+    catch { return empty('unavailable', 'OLS Y on X requires a valid numeric dataset with at least two observations.'); }
+    const n = points.length;
+    if (!stats || stats.n !== n || !['meanX', 'meanY', 'Sxx', 'Syy', 'Sxy'].every(key =>
+      typeof stats[key] === 'number' && Number.isFinite(stats[key])
+      && (stats[key] === 0 || Math.abs(stats[key]) >= minNormal)) || stats.Sxx < 0 || stats.Syy < 0) {
+      return empty('unavailable', 'Supply matching, finite descriptive statistics for the active observations.', n);
+    }
+    const { meanX, meanY, Sxx, Syy, Sxy } = stats;
+    const minX = Math.min(...points.map(p => p.x)), maxX = Math.max(...points.map(p => p.x));
+    const minY = Math.min(...points.map(p => p.y)), maxY = Math.max(...points.map(p => p.y));
+    if (meanX < minX || meanX > maxX || meanY < minY || meanY > maxY
+      || (Sxx === 0) !== (minX === maxX) || (Syy === 0) !== (minY === maxY)
+      || ((Sxx === 0 || Syy === 0) && Sxy !== 0)) {
+      return empty('unavailable', 'The supplied descriptive statistics are inconsistent with the observations.', n, Syy);
+    }
+    if (Sxx === 0) {
+      return empty('undefined', 'X is constant (Sxx = 0). The ordinary OLS slope and intercept are not uniquely identifiable.', n, Syy);
+    }
+    try {
+      const b = quotient(Sxy, Sxx);
+      const a = checked(meanY - product(b, meanX));
+      const dx = points.map(p => checked(p.x - meanX));
+      const dy = points.map(p => checked(p.y - meanY));
+      const fittedCentered = dx.map(x => product(b, x));
+      // Algebraically a + b*x, evaluated around the means. Residuals are computed
+      // before rounding the fitted value back onto a large response offset.
+      const predictions = fittedCentered.map(value => checked(meanY + value));
+      const residuals = dy.map((y, i) => checked(y - fittedCentered[i]));
+      const SSE = regressionSum(residuals.map(value => product(value, value)));
+      const SSR = regressionSum(fittedCentered.map(value => product(value, value)));
+      const SST = Syy;
+      const xScale = Math.max(...dx.map(Math.abs));
+      const yScale = Math.max(...dy.map(Math.abs), ...fittedCentered.map(Math.abs), ...residuals.map(Math.abs));
+      // Normal equations detect mismatched summaries or excessive mean rounding
+      // without recomputing Sxx/Sxy. Normalize these diagnostics to avoid overflow.
+      const residualMean = yScale === 0 ? 0 : regressionSum(residuals.map(r => r / yScale)) / n;
+      const crossMean = yScale === 0 ? 0
+        : regressionSum(dx.map((x, i) => (x / xScale) * (residuals[i] / yScale))) / n;
+      if (Math.abs(residualMean) > regressionTolerance || Math.abs(crossMean) > regressionTolerance) {
+        return empty('unavailable', 'The stored means and observations do not satisfy the OLS normal equations at reliable double precision. Check that the summaries match; large offsets may require explicit centering or rescaling.', n, SST);
+      }
+      const decompositionError = SST === 0 ? SSE + SSR : SSE / SST + SSR / SST - 1;
+      if (!Number.isFinite(decompositionError) || Math.abs(decompositionError) > regressionTolerance) {
+        return empty('unavailable', 'SST, SSR and residual SSE fail the OLS consistency check at reliable double precision.', n, SST);
+      }
+      const rSquared = SST === 0 ? null : checked(1 - SSE / SST);
+      if (rSquared !== null && (rSquared < -regressionTolerance || rSquared > 1 + regressionTolerance)) {
+        return empty('unavailable', 'R² is outside its OLS range beyond the numerical tolerance; no clipping is applied.', n, SST);
+      }
+      const correlation = computePearsonCorrelation(stats);
+      const pearsonCheck = SST === 0 ? 'not-applicable' : correlation.status !== 'defined' ? 'unavailable'
+        : Math.abs(rSquared - correlation.r * correlation.r) <= regressionTolerance ? 'pass' : 'fail';
+      if (pearsonCheck === 'fail') {
+        return empty('unavailable', 'Residual R² and Pearson r² disagree beyond the numerical tolerance.', n, SST);
+      }
+      const linePoints = [minX, maxX].map(x => Object.freeze({ x, y: predictions[points.findIndex(p => p.x === x)] }));
+      return Object.freeze({ status: 'defined', reason: '', n, a, b,
+        predictions: Object.freeze(predictions), residuals: Object.freeze(residuals), SSE, SST, SSR, rSquared,
+        rSquaredStatus: SST === 0 ? 'undefined' : 'defined',
+        rSquaredReason: SST === 0 ? 'R² is undefined because SST = 0 (Y is constant), even though the fitted line reproduces Y exactly.' : '',
+        linePoints: Object.freeze(linePoints), checks: Object.freeze({ normalEquations: 'pass',
+          decomposition: 'pass', pearson: pearsonCheck, relativeTolerance: regressionTolerance }) });
+    } catch {
+      return empty('unavailable', 'OLS Y on X is unavailable at reliable double precision: a coefficient, prediction, residual or squared-error calculation overflows, underflows or produces an unsupported subnormal result.', n, Syy);
+    }
+  }
+
+  function computeRegressionXOnY(input, stats) {
+    // Reuse the verified OLS kernel with explanatory/response roles exchanged.
+    // No new means, Sxx, Syy or Sxy are computed here.
+    const swapped = Array.isArray(input) ? Array.from(input, p => ({ x: p?.y, y: p?.x })) : input;
+    const swappedStats = stats && typeof stats === 'object' ? {
+      n: stats.n, meanX: stats.meanY, meanY: stats.meanX,
+      Sxx: stats.Syy, Syy: stats.Sxx, Sxy: stats.Sxy
+    } : null;
+    const model = computeRegressionYOnX(swapped, swappedStats);
+    const swapWords = text => text.replace(/\b(X|Y|Sxx|Syy)\b/g,
+      word => ({ X: 'Y', Y: 'X', Sxx: 'Syy', Syy: 'Sxx' })[word]);
+    // Parameterize by observed Y: (Xhat(Y), Y). This also draws d = 0
+    // as X = meanX and avoids unstable algebraic inversion for tiny d.
+    const linePoints = Object.freeze(model.linePoints.map(p => Object.freeze({ x: p.y, y: p.x })));
+    return Object.freeze({ status: model.status, reason: swapWords(model.reason), n: model.n,
+      c: model.a, d: model.b, predictions: model.predictions, residuals: model.residuals,
+      SSE: model.SSE, SST: model.SST, SSR: model.SSR, rSquared: model.rSquared,
+      rSquaredStatus: model.rSquaredStatus, rSquaredReason: swapWords(model.rSquaredReason),
+      linePoints, checks: model.checks });
+  }
+
   function formatNumber(value) {
     if (!Number.isFinite(value)) throw numericalError();
     // Display precision only; calculations and state retain the original numbers.
@@ -203,22 +313,30 @@ const CorrelationRegression = (() => {
   let dataset = defaultDataset;
   let statistics = describeDataset(dataset);
   let pearson = computePearsonCorrelation(statistics);
+  let regressionYOnX = computeRegressionYOnX(dataset, statistics);
+  let regressionXOnY = computeRegressionXOnY(dataset, statistics);
   let activeExample = 'A';
   function commit(pairs, exampleId) {
     const next = describeDataset(pairs); // Complete validation before changing any active state.
     const nextPearson = computePearsonCorrelation(next);
+    const nextRegression = computeRegressionYOnX(pairs, next);
+    const nextInverse = computeRegressionXOnY(pairs, next);
     dataset = Object.freeze(pairs.map(pair => Object.freeze({ x: pair.x, y: pair.y })));
     statistics = next;
     pearson = nextPearson;
+    regressionYOnX = nextRegression;
+    regressionXOnY = nextInverse;
     activeExample = exampleId;
     return statistics;
   }
   return Object.freeze({
-    limits, defaultDataset, examples, pearsonTolerance,
-    parseDataset, validateDataset, describeDataset, computePearsonCorrelation, formatNumber,
+    limits, defaultDataset, examples, pearsonTolerance, regressionTolerance,
+    parseDataset, validateDataset, describeDataset, computePearsonCorrelation, computeRegressionYOnX, computeRegressionXOnY, formatNumber,
     get dataset() { return dataset; },
     get statistics() { return statistics; },
     get pearson() { return pearson; },
+    get regressionYOnX() { return regressionYOnX; },
+    get regressionXOnY() { return regressionXOnY; },
     get activeExample() { return activeExample; },
     applyDataset(text) { return commit(parseDataset(text), null); },
     resetDataset() { return commit(defaultDataset, 'A'); },
@@ -287,18 +405,43 @@ function initializeDatasetUI() {
       }
       // Also recover from a constructor that registers an instance and then throws.
       Chart.getChart(canvas)?.destroy();
+      const datasets = [{ label: 'Active observations (X, Y)', data: api.dataset.map(p => ({ ...p })),
+        showLine: false, pointRadius: 3, pointHoverRadius: 5, backgroundColor: '#174ea6', order: 0 }];
+      const model = api.regressionYOnX;
+      if (model.status === 'defined') {
+        datasets.push({ type: 'line', label: 'OLS Y on X', data: model.linePoints.map(p => ({ ...p })),
+          showLine: true, pointRadius: 0, borderColor: '#b45309', borderWidth: 2, tension: 0, fill: false, order: 1 });
+      }
+      const inverse = api.regressionXOnY;
+      if (inverse.status === 'defined') {
+        datasets.push({ type: 'line', label: 'OLS X on Y', data: inverse.linePoints.map(p => ({ ...p })),
+          showLine: true, pointRadius: 0, borderColor: '#0f766e', borderWidth: 3, borderDash: [6, 3],
+          tension: 0, fill: false, order: 1 });
+      }
+      if (model.status === 'defined' && byId('show-residuals').checked) {
+        datasets.push({ type: 'line', label: 'Vertical residuals',
+          data: api.dataset.flatMap((p, i) => [{ x: p.x, y: p.y }, { x: p.x, y: model.predictions[i] }, { x: p.x, y: null }]),
+          showLine: true, spanGaps: false, pointRadius: 0, borderColor: '#64748b', borderWidth: 1,
+          borderDash: [3, 3], tension: 0, fill: false, order: 2 });
+      }
+      if (inverse.status === 'defined' && byId('show-horizontal-residuals').checked) {
+        datasets.push({ type: 'line', label: 'Horizontal residuals',
+          data: api.dataset.flatMap((p, i) => [{ x: p.x, y: p.y }, { x: inverse.predictions[i], y: p.y }, { x: null, y: p.y }]),
+          showLine: true, spanGaps: false, pointRadius: 0, borderColor: '#7c3aed', borderWidth: 1,
+          borderDash: [2, 3], tension: 0, fill: false, order: 2 });
+      }
       chart = new Chart(canvas, {
         type: 'scatter',
-        data: { datasets: [{ label: 'Active observations (X, Y)', data: api.dataset.map(p => ({ ...p })),
-          showLine: false, pointRadius: 3, pointHoverRadius: 5, backgroundColor: '#174ea6' }] },
+        data: { datasets },
         options: {
           responsive: true, maintainAspectRatio: false, animation: false,
           scales: {
             x: { type: 'linear', title: { display: true, text: 'X' } },
             y: { type: 'linear', title: { display: true, text: 'Y' } }
           },
-          plugins: { title: { display: true, text: 'Scatter plot — active paired observations' },
-            tooltip: { callbacks: { label: item => `X: ${item.raw.x}, Y: ${item.raw.y}` } } }
+          plugins: { title: { display: true, text: 'Active observations and OLS fits' },
+            tooltip: { filter: item => item.datasetIndex === 0,
+              callbacks: { label: item => `X: ${item.raw.x}, Y: ${item.raw.y}` } } }
         }
       });
     } catch {
@@ -309,10 +452,90 @@ function initializeDatasetUI() {
     }
   }
 
+  function renderRegression() {
+    const model = api.regressionYOnX;
+    const label = model.status === 'defined' ? 'Defined' : model.status === 'undefined' ? 'Undefined' : 'Unavailable';
+    byId('regression-status').textContent = label;
+    for (const key of ['a', 'b', 'SSE', 'SST', 'SSR']) {
+      byId('regression-' + key).textContent = model[key] === null ? label : api.formatNumber(model[key]);
+    }
+    byId('regression-rSquared').textContent = model.rSquared === null
+      ? model.rSquaredStatus === 'undefined' ? 'Undefined' : 'Unavailable' : api.formatNumber(model.rSquared);
+    byId('regression-equation').textContent = model.status !== 'defined' ? label
+      : `Ŷ = ${api.formatNumber(model.a)} ${model.b < 0 ? '−' : '+'} ${api.formatNumber(Math.abs(model.b))} X`;
+    byId('regression-interpretation').textContent = model.status !== 'defined' ? model.reason
+      : `For a one-unit increase in X, predicted Y changes by ${api.formatNumber(model.b)} units. The intercept predicts Y at X = 0; this may have no practical meaning when zero is outside the observed X range. OLS minimizes squared vertical deviations. This statistical relationship does not establish causality. ${model.rSquaredReason}`;
+    byId('regression-checks').textContent = model.status !== 'defined' ? 'Numerical checks are unavailable.'
+      : `Numerical implementation checks: SST ≈ SSR + SSE: verified; R² ≈ r²: ${model.checks.pearson === 'pass' ? 'verified' : model.checks.pearson === 'not-applicable' ? 'not applicable (constant Y)' : 'unavailable at Pearson precision'}. These checks use a relative/normalized tolerance of 256 × machine epsilon; no R² clipping is applied.`;
+    const fragment = document.createDocumentFragment();
+    if (model.status === 'defined') {
+      for (const [i, pair] of api.dataset.slice(0, api.limits.tableRows).entries()) {
+        const row = document.createElement('tr');
+        for (const [column, value] of [i + 1, pair.x, pair.y, model.predictions[i], model.residuals[i]].entries()) {
+          const cell = document.createElement('td');
+          cell.dataset.label = ['Observation', 'Observed X', 'Observed Y', 'Predicted Y', 'Residual'][column];
+          cell.textContent = column === 1 || column === 2 ? String(value) : api.formatNumber(value);
+          row.append(cell);
+        }
+        fragment.append(row);
+      }
+    }
+    byId('regression-body').replaceChildren(fragment);
+    byId('regression-table-note').textContent = model.status !== 'defined' ? 'No predictions or residuals are available for this model.'
+      : `Showing ${Math.min(model.n, api.limits.tableRows)} of ${model.n} predictions and residuals (first ${api.limits.tableRows} rows maximum). All ${model.n} observations are used for every calculation and residual segment.`;
+    byId('show-residuals').disabled = model.status !== 'defined';
+    if (model.status !== 'defined') byId('show-residuals').checked = false;
+    byId('regression-chart-note').textContent = model.status === 'defined'
+      ? 'The Y on X line spans the observed X range. Optional segments show vertical residuals at the same X coordinate.'
+      : 'The Y on X line and vertical residual segments are unavailable for this model; the active observations remain visible.';
+  }
+
+  function renderInverseRegression() {
+    const model = api.regressionXOnY;
+    const label = model.status === 'defined' ? 'Defined' : model.status === 'undefined' ? 'Undefined' : 'Unavailable';
+    byId('inverse-regression-status').textContent = label;
+    for (const key of ['c', 'd', 'SSE', 'SST', 'SSR']) {
+      byId('inverse-regression-' + key).textContent = model[key] === null ? label : api.formatNumber(model[key]);
+    }
+    byId('inverse-regression-rSquared').textContent = model.rSquared === null
+      ? model.rSquaredStatus === 'undefined' ? 'Undefined' : 'Unavailable' : api.formatNumber(model.rSquared);
+    byId('inverse-regression-equation').textContent = model.status !== 'defined' ? label
+      : `X̂ = ${api.formatNumber(model.c)} ${model.d < 0 ? '−' : '+'} ${api.formatNumber(Math.abs(model.d))} Y`;
+    byId('inverse-regression-interpretation').textContent = model.status !== 'defined' ? model.reason
+      : `For a one-unit increase in Y, predicted X changes by ${api.formatNumber(model.d)} units. The intercept predicts X at Y = 0; this may have no practical meaning when zero is outside the observed Y range. This fit minimizes squared horizontal deviations, not perpendicular distances. The relationship does not establish causality. ${model.rSquaredReason}`;
+    byId('inverse-regression-checks').textContent = model.status !== 'defined' ? 'Numerical checks are unavailable.'
+      : `Numerical implementation checks: SST_X ≈ SSR_X + SSE_X: verified; R²_X ≈ r²: ${model.checks.pearson === 'pass' ? 'verified' : model.checks.pearson === 'not-applicable' ? 'not applicable (constant X)' : 'unavailable at Pearson precision'}. The relative/normalized tolerance is 256 × machine epsilon; no R² clipping is applied.`;
+    const fragment = document.createDocumentFragment();
+    if (model.status === 'defined') {
+      for (const [i, pair] of api.dataset.slice(0, api.limits.tableRows).entries()) {
+        const row = document.createElement('tr');
+        for (const [column, value] of [i + 1, pair.x, pair.y, model.predictions[i], model.residuals[i]].entries()) {
+          const cell = document.createElement('td');
+          cell.dataset.label = ['Observation', 'Observed X', 'Observed Y', 'Predicted X', 'Residual X'][column];
+          cell.textContent = column === 1 || column === 2 ? String(value) : api.formatNumber(value);
+          row.append(cell);
+        }
+        fragment.append(row);
+      }
+    }
+    byId('inverse-regression-body').replaceChildren(fragment);
+    byId('inverse-regression-table-note').textContent = model.status !== 'defined' ? 'No predicted X values or horizontal residuals are available for this model.'
+      : `Showing ${Math.min(model.n, api.limits.tableRows)} of ${model.n} predicted X values and residuals (first ${api.limits.tableRows} rows maximum). All ${model.n} observations are used in every inverse-fit calculation and horizontal residual segment.`;
+    byId('show-horizontal-residuals').disabled = model.status !== 'defined';
+    if (model.status !== 'defined') byId('show-horizontal-residuals').checked = false;
+    byId('inverse-regression-chart-note').textContent = model.status !== 'defined'
+      ? 'The X on Y line and horizontal residuals are unavailable for this model; the active observations remain visible.'
+      : model.d === 0
+        ? `The X on Y fit is the vertical line X = ${api.formatNumber(model.c)}. Horizontal residuals keep Y constant; no division by d = 0 is used.`
+        : 'The X on Y line is parameterized by the observed Y range using (predicted X, Y). Horizontal residuals keep Y constant.';
+  }
+
   function render() {
     renderTable();
     renderStatistics();
     renderPearson();
+    renderRegression();
+    renderInverseRegression();
     renderScatter();
   }
 
@@ -340,10 +563,14 @@ function initializeDatasetUI() {
   byId('reset-dataset').addEventListener('click', () => {
     api.resetDataset();
     setEditor();
+    byId('show-residuals').checked = false;
+    byId('show-horizontal-residuals').checked = false;
     render();
     byId('example-feedback').textContent = '';
     byId('dataset-feedback').textContent = 'Restored the original Synthetic illustrative data (8 observations).';
   });
+  byId('show-residuals').addEventListener('change', renderScatter);
+  byId('show-horizontal-residuals').addEventListener('change', renderScatter);
   byId('load-example').addEventListener('click', () => {
     try {
       api.loadExample(byId('pearson-example').value);

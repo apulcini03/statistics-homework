@@ -38,16 +38,16 @@ test('HW8 setup: files, metadata, shared assets and valid local navigation', () 
 
 test('HW8 setup: assignment and seven ordered sections explicitly mark pending work', () => {
   assert.match(text, /HW 8 — Correlation & Linear Regression/);
-  assert.match(text, /Step 3 of 8/);
+  assert.match(text, /Step 5 of 8/);
   const actual = [...html.matchAll(/<section class="card" aria-labelledby="([^"]+)">/g)].map(m => m[1]);
   assert.deepEqual(actual, ['assignment', ...sections]);
   assert.deepEqual([...html.matchAll(/<li><a href="#([^"]+)">/g)].map(m => m[1]), sections);
   for (const id of sections) {
     const body = html.split(`<section class="card" aria-labelledby="${id}">`)[1].split('</section>')[0];
     assert.match(body, /<h2 id=/);
-    if (!['dataset', 'pearson'].includes(id)) assert.match(body, /class="status">[^<]*not yet implemented/);
+    if (!['dataset', 'pearson', 'regression-yx', 'regression-xy'].includes(id)) assert.match(body, /class="status">[^<]*not yet implemented/);
   }
-  assert.match(text, /Fitted regression lines, identity verification and simulations are not yet implemented/);
+  assert.match(text, /The slope-product identity verification and simulations are not yet implemented/);
 });
 
 test('HW8 theory: centered sums, covariance, Pearson and nonzero variability', () => {
@@ -117,13 +117,13 @@ test('HW8 dataset: synthetic finite numeric pairs, variable coordinates and impe
   assert.ok(xy > 0 && xy ** 2 < xx * yy);
 });
 
-test('HW8 setup: no premature OLS or identity calculations and safe rendering', () => {
-  assert.deepEqual(Object.keys(api), ['limits', 'defaultDataset', 'examples', 'pearsonTolerance', 'parseDataset', 'validateDataset',
-    'describeDataset', 'computePearsonCorrelation', 'formatNumber', 'dataset', 'statistics',
-    'pearson', 'activeExample', 'applyDataset', 'resetDataset', 'loadExample']);
+test('HW8 setup: no premature slope-product identity calculations and safe rendering', () => {
+  assert.deepEqual(Object.keys(api), ['limits', 'defaultDataset', 'examples', 'pearsonTolerance', 'regressionTolerance', 'parseDataset', 'validateDataset',
+    'describeDataset', 'computePearsonCorrelation', 'computeRegressionYOnX', 'computeRegressionXOnY', 'formatNumber', 'dataset', 'statistics',
+    'pearson', 'regressionYOnX', 'regressionXOnY', 'activeExample', 'applyDataset', 'resetDataset', 'loadExample']);
   assert.doesNotMatch(source, /\b(?:innerHTML|outerHTML|insertAdjacentHTML|eval)\b/);
   assert.doesNotMatch(html, /\bon\w+\s*=/i);
-  const future = html.slice(html.indexOf('<section class="card" aria-labelledby="regression-yx">'));
+  const future = html.slice(html.indexOf('<section class="card" aria-labelledby="identity">'));
   assert.doesNotMatch(future, /<(?:canvas|input|button|select|output|form)\b/i);
   const formulas = [...html.matchAll(/<p class="formula">([^<]*)<\/p>/g)].map(m => m[1]);
   for (const formula of formulas) {

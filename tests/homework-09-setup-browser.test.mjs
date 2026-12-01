@@ -28,15 +28,15 @@ test('HW8 browser: English semantic structure, shared blue header, dataset and i
   assert.deepEqual(state.headings, ['Assignment', '1. Dataset & Descriptive Statistics', '2. Pearson Correlation',
     '3. Regression of Y on X', '4. Regression of X on Y', '5. Correlation–Regression Identity',
     '6. Independence & Uncorrelation', '7. Results & Conclusions']);
-  assert.equal(state.statuses.length, 5);
+  assert.equal(state.statuses.length, 3);
   assert.ok(state.statuses.every(s => s.includes('not yet implemented')));
   assert.match(state.header, /linear-gradient.*22, 59, 115.*37, 99, 166/);
   assert.ok(state.styles.some(s => s?.endsWith('/css/style.css')));
-  assert.equal(state.active, 6);
+  assert.equal(state.active, 8);
   assert.ok(state.resources.includes('/css/style.css'));
   assert.ok(state.resources.includes('/homework-09/script.js'));
   assert.ok(state.api.includes('describeDataset'));
-  assert.ok(!state.api.some(name => /regression|identity/i.test(name)));
+  assert.ok(!state.api.some(name => /identity/i.test(name)));
   assert.ok(state.dataset.length >= 8);
   assert.ok(state.dataset.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
 });
