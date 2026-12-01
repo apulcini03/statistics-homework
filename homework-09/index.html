@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HW 8 — Correlation &amp; Linear Regression</title>
   <link rel="stylesheet" href="../css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
   <script src="script.js" defer></script>
   <style>
     header, main { overflow-wrap: anywhere; }
@@ -12,13 +13,32 @@
     .formula { color: #253044; }
     nav ul { padding-left: 20px; }
     .status { max-width: 100%; }
+    #dataset-input { display: block; width: 100%; min-width: 0; min-height: 200px; resize: vertical;
+      padding: 12px; margin: 12px 0; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    .dataset-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .dataset-actions button { max-width: 100%; white-space: normal; }
+    .statistics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+    .statistics div { min-width: 0; padding: 12px; background: #edf2f7; border-radius: 8px; }
+    .statistics dt { font-weight: bold; }
+    .statistics dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .observations { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    .observations th, .observations td { text-align: left; padding: 8px; border: 1px solid #cbd5e1; }
+    .observations th { background: #edf2f7; }
+    .observations caption { text-align: left; font-weight: bold; margin-bottom: 12px; }
+    .scatter-container { position: relative; height: 340px; width: 100%; min-width: 0; }
+    .scatter-container canvas { display: block; max-width: 100%; }
+    #dataset-feedback, #chart-warning { font-weight: bold; }
+    #pearson-example { display: block; width: 100%; min-width: 0; max-width: 100%;
+      margin: 12px 0; padding: 12px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; background: white; }
+    #load-example { max-width: 100%; white-space: normal; }
+    #active-dataset-source { font-weight: bold; }
   </style>
 </head>
 <body>
   <header>
     <h1>HW 8 — Correlation &amp; Linear Regression</h1>
     <p>Statistics for Cybersecurity</p>
-    <p>Step 1 of 8 — Project Structure &amp; Theoretical Background</p>
+    <p>Step 3 of 8 — Pearson Correlation</p>
   </header>
   <main>
     <a href="../index.html" class="homework-button">← Back to homepage</a>
@@ -26,7 +46,7 @@
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
       <p>Explore linear association between paired observations, fit ordinary least squares lines in both directions, and examine the connection between correlation, regression and independence.</p>
-      <p>This step provides essential theory and Synthetic illustrative data. Dataset analysis, statistical calculations, graphs and simulations are not yet implemented. No numerical results are reported.</p>
+      <p>Edit paired numeric data, inspect descriptive statistics and Pearson correlation, and explore their scatter plot. The default dataset is Synthetic illustrative data. Fitted regression lines, identity verification and simulations are not yet implemented.</p>
       <nav aria-label="Page sections">
         <ul>
           <li><a href="#dataset">Dataset &amp; Descriptive Statistics</a></li>
@@ -48,7 +68,51 @@
       <p class="formula">Syy = Σ(y_i − ȳ)²</p>
       <p class="formula">Sxy = Σ(x_i − x̄)(y_i − ȳ)</p>
       <p>Sxx and Syy measure variation within each variable; Sxy measures joint variation around the sample means.</p>
-      <p class="status">Dataset display and descriptive calculations: not yet implemented.</p>
+      <h3>Dataset editor</h3>
+      <form id="dataset-form">
+        <label for="dataset-input">Paired observations (X,Y)</label>
+        <p id="input-help">Enter one pair per line, separated by a comma. The optional header must be exactly lowercase x,y on the first nonempty line (outer spaces around fields are allowed). Blank lines are ignored. Signed integers, decimals and scientific notation are accepted. Duplicate, reordered or other headers are rejected. Quoted fields and internal separators are not supported; this is not a full CSV parser.</p>
+        <p id="numeric-limits">Provide 2–5,000 pairs and at most 1,000,000 input characters. Coordinates use JavaScript double precision and must be finite normal numbers or zero, with absolute value at most 9,007,199,254,740,991 (the safe integer magnitude limit). Decimal values are subject to binary floating-point rounding. Input must retain its significant decimal digits when converted back to text; trailing zeros and equivalent scientific notation are allowed. Nonzero literals that underflow to zero, subnormal inputs, overflow and subnormal or underflowing intermediate results are rejected. Very small nonconstant data may require explicit rescaling by the user.</p>
+        <textarea id="dataset-input" aria-describedby="input-help numeric-limits editor-state dataset-feedback" spellcheck="false"></textarea>
+        <p id="editor-state" role="status"></p>
+        <div class="dataset-actions">
+          <button type="submit" id="apply-dataset">Apply Dataset</button>
+          <button type="button" id="reset-dataset">Reset Dataset</button>
+        </div>
+      </form>
+      <p id="dataset-feedback" role="status" aria-live="polite"></p>
+      <noscript>JavaScript is required for the editor, active observations and descriptive statistics.</noscript>
+
+      <h3>Active descriptive statistics</h3>
+      <p>Sample variances and covariance use denominator n − 1. Sxx, Syy and Sxy are unnormalized centered sums. A shifted, centered algorithm with compensated summation uses all active observations. Internal values retain double precision; statistics are displayed with up to 12 significant digits. Constant variables have zero variance and standard deviation.</p>
+      <dl class="statistics" id="dataset-statistics">
+        <div><dt>Total observations (n)</dt><dd id="stat-n"></dd></div>
+        <div><dt>Mean X</dt><dd id="stat-meanX"></dd></div>
+        <div><dt>Mean Y</dt><dd id="stat-meanY"></dd></div>
+        <div><dt>Sample variance X</dt><dd id="stat-varianceX"></dd></div>
+        <div><dt>Sample variance Y</dt><dd id="stat-varianceY"></dd></div>
+        <div><dt>Sample covariance</dt><dd id="stat-covariance"></dd></div>
+        <div><dt>Sample standard deviation X</dt><dd id="stat-standardDeviationX"></dd></div>
+        <div><dt>Sample standard deviation Y</dt><dd id="stat-standardDeviationY"></dd></div>
+        <div><dt>Sxx</dt><dd id="stat-Sxx"></dd></div>
+        <div><dt>Syy</dt><dd id="stat-Syy"></dd></div>
+        <div><dt>Sxy</dt><dd id="stat-Sxy"></dd></div>
+      </dl>
+
+      <h3>Active observations</h3>
+      <p id="table-note"></p>
+      <table class="observations" aria-describedby="table-note">
+        <caption>Active paired observations — original coordinate values</caption>
+        <thead><tr><th scope="col">Observation</th><th scope="col">X</th><th scope="col">Y</th></tr></thead>
+        <tbody id="observations-body"></tbody>
+      </table>
+
+      <h3>Scatter plot</h3>
+      <p>All active observations are plotted at their real X and Y coordinates on linear numeric axes. No points are subsampled, no coordinates are normalized, and no fitted lines are shown. Hover over a point to inspect its coordinates. Overlapping observations may appear as a single point.</p>
+      <p id="chart-warning" role="status"></p>
+      <div class="scatter-container">
+        <canvas id="dataset-scatter" role="img" aria-label="Scatter plot of active observations: X horizontally and Y vertically" aria-describedby="table-note chart-warning">The active observation table provides the plotted coordinates.</canvas>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="pearson">
@@ -63,7 +127,36 @@
         <li><strong>Zero linear correlation:</strong> r = 0 indicates no linear association; nonlinear dependence may still exist.</li>
       </ul>
       <p>Correlation does not establish causation: confounding factors or other mechanisms may explain an observed association.</p>
-      <p class="status">Pearson calculation: not yet implemented.</p>
+      <h3>Active Pearson correlation</h3>
+      <p id="active-dataset-source"></p>
+      <dl class="statistics" id="pearson-results" aria-live="polite">
+        <div><dt>Status</dt><dd id="pearson-status"></dd></div>
+        <div><dt>Pearson correlation coefficient r</dt><dd id="pearson-r"></dd></div>
+        <div><dt>Absolute correlation |r|</dt><dd id="pearson-absolute"></dd></div>
+        <div><dt>Direction</dt><dd id="pearson-direction"></dd></div>
+      </dl>
+      <p id="pearson-interpretation"></p>
+      <p id="pearson-rounding"></p>
+      <p>The sign of r indicates direction; |r| describes the intensity of the observed linear association. Interpret its magnitude in the context of these data, without universal qualitative thresholds. Zero correlation does not imply independence, and even a high absolute correlation does not demonstrate causality. Displayed coefficients use up to 12 significant digits; internal results retain double precision.</p>
+      <details>
+        <summary>Numerical computation and limits</summary>
+        <p>The calculation reuses the active Sxx, Syy and Sxy. It divides Sxy first by the square root of the smaller sum of squares, then by the square root of the larger one, avoiding the product Sxx × Syy. Only outward overshoots of |r| beyond 1 by at most 32 × machine epsilon (about 7.11 × 10⁻¹⁵) are corrected to the boundary. Larger violations, nonzero subnormal sums, and underflowing or nonzero subnormal coefficients are reported as Unavailable. A constant variable gives Undefined, never an automatic zero.</p>
+      </details>
+
+      <h3>Synthetic correlation examples</h3>
+      <label for="pearson-example">Choose a synthetic example</label>
+      <select id="pearson-example" aria-describedby="example-help">
+        <option value="">Choose an example</option>
+        <option value="A">A — Positive correlation</option>
+        <option value="B">B — Perfect positive correlation</option>
+        <option value="C">C — Perfect negative correlation</option>
+        <option value="D">D — Zero correlation with nonlinear dependence</option>
+      </select>
+      <p id="example-help">Select an example, then load it to replace the active dataset and the editor contents. All statistics, Pearson results and the existing scatter plot update together. Reset Dataset restores example A. Choosing an option alone does not change the active data; applying edited data labels the active results as Custom data.</p>
+      <button type="button" id="load-example">Load Synthetic Example</button>
+      <p id="example-feedback" role="status"></p>
+      <p id="example-description"></p>
+      <p><a href="#dataset">Inspect the active observations and scatter plot</a>. The scatter plot remains the main visualization; no regression lines are fitted.</p>
     </section>
 
     <section class="card" aria-labelledby="regression-yx">

@@ -27,7 +27,10 @@ test('HW8 setup: files, metadata, shared assets and valid local navigation', () 
   for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (ref.startsWith('#')) assert.ok(ids.includes(ref.slice(1)), ref);
     else {
-      assert.doesNotMatch(ref, /^(?:https?:)?\/\//, 'No external dependencies');
+      if (ref.startsWith('https:')) {
+        assert.equal(ref, 'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js');
+        continue;
+      }
       assert.ok(existsSync(new URL(ref, page)), ref);
     }
   }
@@ -35,16 +38,16 @@ test('HW8 setup: files, metadata, shared assets and valid local navigation', () 
 
 test('HW8 setup: assignment and seven ordered sections explicitly mark pending work', () => {
   assert.match(text, /HW 8 — Correlation & Linear Regression/);
-  assert.match(text, /Step 1 of 8/);
+  assert.match(text, /Step 3 of 8/);
   const actual = [...html.matchAll(/<section class="card" aria-labelledby="([^"]+)">/g)].map(m => m[1]);
   assert.deepEqual(actual, ['assignment', ...sections]);
   assert.deepEqual([...html.matchAll(/<li><a href="#([^"]+)">/g)].map(m => m[1]), sections);
   for (const id of sections) {
     const body = html.split(`<section class="card" aria-labelledby="${id}">`)[1].split('</section>')[0];
     assert.match(body, /<h2 id=/);
-    assert.match(body, /class="status">[^<]*not yet implemented/);
+    if (!['dataset', 'pearson'].includes(id)) assert.match(body, /class="status">[^<]*not yet implemented/);
   }
-  assert.match(text, /No numerical results are reported/);
+  assert.match(text, /Fitted regression lines, identity verification and simulations are not yet implemented/);
 });
 
 test('HW8 theory: centered sums, covariance, Pearson and nonzero variability', () => {
@@ -103,7 +106,7 @@ test('HW8 dataset: synthetic finite numeric pairs, variable coordinates and impe
     assert.equal(typeof pair.y, 'number');
     assert.ok(Number.isFinite(pair.x) && Number.isFinite(pair.y));
   }
-  // Test-only arithmetic checks the fixture contract; the page performs no analysis.
+  // Test-only arithmetic checks the fixture contract independently of the descriptive implementation.
   const n = api.dataset.length;
   const mx = api.dataset.reduce((s, p) => s + p.x, 0) / n;
   const my = api.dataset.reduce((s, p) => s + p.y, 0) / n;
@@ -114,19 +117,17 @@ test('HW8 dataset: synthetic finite numeric pairs, variable coordinates and impe
   assert.ok(xy > 0 && xy ** 2 < xx * yy);
 });
 
-test('HW8 setup: dataset-only API, no hardcoded statistics or premature functionality', () => {
-  assert.deepEqual(Object.keys(api), ['dataset']);
-  const context = vm.createContext({});
-  vm.runInContext(source, context);
-  assert.deepEqual(vm.runInContext('Object.keys(globalThis)', context), vm.runInContext('[]', context));
-  const executable = source.replace(/\/\/[^\n]*/g, '');
-  assert.doesNotMatch(executable, /\b(?:function|Math|document|window|Chart|fetch|import|require)\b|=>|\.reduce\(|\.map\(/);
-  assert.match(executable, /^\s*'use strict';\s*const CorrelationRegression = \{\s*dataset: \[[\s\S]*\]\s*\};\s*$/);
-  assert.doesNotMatch(html, /<(?:canvas|svg|input|button|select|output|iframe|form)\b|\bon\w+\s*=/i);
-  // Theoretical prose legitimately defines r = 0; displayed formulas must not contain fitted results.
+test('HW8 setup: no premature OLS or identity calculations and safe rendering', () => {
+  assert.deepEqual(Object.keys(api), ['limits', 'defaultDataset', 'examples', 'pearsonTolerance', 'parseDataset', 'validateDataset',
+    'describeDataset', 'computePearsonCorrelation', 'formatNumber', 'dataset', 'statistics',
+    'pearson', 'activeExample', 'applyDataset', 'resetDataset', 'loadExample']);
+  assert.doesNotMatch(source, /\b(?:innerHTML|outerHTML|insertAdjacentHTML|eval)\b/);
+  assert.doesNotMatch(html, /\bon\w+\s*=/i);
+  const future = html.slice(html.indexOf('<section class="card" aria-labelledby="regression-yx">'));
+  assert.doesNotMatch(future, /<(?:canvas|input|button|select|output|form)\b/i);
   const formulas = [...html.matchAll(/<p class="formula">([^<]*)<\/p>/g)].map(m => m[1]);
   for (const formula of formulas) {
     assert.doesNotMatch(formula, /^(?:r|Sxx|Syy|Sxy|b_YX|b_XY|[abcd])\s*=\s*[−-]?\d+(?:\.\d+)?\b/);
   }
-  assert.equal((html.match(/<script\b/g) || []).length, 1);
+  assert.equal((html.match(/<script\b/g) || []).length, 2);
 });

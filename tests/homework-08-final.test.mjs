@@ -23,7 +23,7 @@ test('HW7 final publication: unique Completed card, local route, README features
     /Square-root/, /Conditional probability/, /Bayes/, /Prior, likelihood and posterior/, /Beta-Bernoulli/,
     /sensitivity/, /synthetic scenarios/, /conclusions/]) assert.match(section, concept);
   assert.match(section, /\[Open Homework 7\]\(https:\/\/apulcini03\.github\.io\/statistics-homework\/homework-08\/\)/);
-  assert.match(readme, /homework-08\/\s+# HW7 — Modes of Convergence & Bayesian Inference/);
+  assert.match(readme, /homework-08\/\s+# HW 7 — Modes of Convergence & Bayesian Inference/);
   assert.ok(existsSync(new URL('../homework-08/index.html', import.meta.url)));
 });
 
