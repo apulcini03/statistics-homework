@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HW 8 — Correlation &amp; Linear Regression</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="script.js" defer></script>
+  <style>
+    header, main { overflow-wrap: anywhere; }
+    .card { min-width: 0; }
+    .formula { color: #253044; }
+    nav ul { padding-left: 20px; }
+    .status { max-width: 100%; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HW 8 — Correlation &amp; Linear Regression</h1>
+    <p>Statistics for Cybersecurity</p>
+    <p>Step 1 of 8 — Project Structure &amp; Theoretical Background</p>
+  </header>
+  <main>
+    <a href="../index.html" class="homework-button">← Back to homepage</a>
+
+    <section class="card" aria-labelledby="assignment">
+      <h2 id="assignment">Assignment</h2>
+      <p>Explore linear association between paired observations, fit ordinary least squares lines in both directions, and examine the connection between correlation, regression and independence.</p>
+      <p>This step provides essential theory and Synthetic illustrative data. Dataset analysis, statistical calculations, graphs and simulations are not yet implemented. No numerical results are reported.</p>
+      <nav aria-label="Page sections">
+        <ul>
+          <li><a href="#dataset">Dataset &amp; Descriptive Statistics</a></li>
+          <li><a href="#pearson">Pearson Correlation</a></li>
+          <li><a href="#regression-yx">Regression of Y on X</a></li>
+          <li><a href="#regression-xy">Regression of X on Y</a></li>
+          <li><a href="#identity">Correlation–Regression Identity</a></li>
+          <li><a href="#independence">Independence &amp; Uncorrelation</a></li>
+          <li><a href="#conclusions">Results &amp; Conclusions</a></li>
+        </ul>
+      </nav>
+    </section>
+
+    <section class="card" aria-labelledby="dataset">
+      <h2 id="dataset">1. Dataset &amp; Descriptive Statistics</h2>
+      <p><strong>Synthetic illustrative data</strong>: paired observations with abstract variables X and Y, available as <code>CorrelationRegression.dataset</code> in script.js. These are teaching examples, not empirical evidence about a population or a causal mechanism.</p>
+      <p>Each observation has the form <code>{x: number, y: number}</code>. For n paired observations, x̄ and ȳ denote the sample means; all sums below run from i = 1 to n.</p>
+      <p class="formula">Sxx = Σ(x_i − x̄)²</p>
+      <p class="formula">Syy = Σ(y_i − ȳ)²</p>
+      <p class="formula">Sxy = Σ(x_i − x̄)(y_i − ȳ)</p>
+      <p>Sxx and Syy measure variation within each variable; Sxy measures joint variation around the sample means.</p>
+      <p class="status">Dataset display and descriptive calculations: not yet implemented.</p>
+    </section>
+
+    <section class="card" aria-labelledby="pearson">
+      <h2 id="pearson">2. Pearson Correlation</h2>
+      <p>Covariance describes how two variables vary together. For n &gt; 1, the sample covariance is s_xy = Sxy / (n − 1). Its magnitude depends on the measurement units.</p>
+      <p>The Pearson correlation coefficient is a dimensionless measure of linear association, taking values between −1 and 1.</p>
+      <p class="formula">r = Sxy / √(Sxx × Syy)</p>
+      <p>Pearson correlation is defined only when both variables have nonzero variability: Sxx &gt; 0 and Syy &gt; 0. If either variable is constant, r is undefined.</p>
+      <ul>
+        <li><strong>Positive linear correlation:</strong> larger X values tend to accompany larger Y values (r &gt; 0).</li>
+        <li><strong>Negative linear correlation:</strong> larger X values tend to accompany smaller Y values (r &lt; 0).</li>
+        <li><strong>Zero linear correlation:</strong> r = 0 indicates no linear association; nonlinear dependence may still exist.</li>
+      </ul>
+      <p>Correlation does not establish causation: confounding factors or other mechanisms may explain an observed association.</p>
+      <p class="status">Pearson calculation: not yet implemented.</p>
+    </section>
+
+    <section class="card" aria-labelledby="regression-yx">
+      <h2 id="regression-yx">3. Regression of Y on X</h2>
+      <p>Ordinary least squares (OLS), with an intercept, predicts the response Y from the explanatory variable X. It minimizes the sum of squared vertical deviations from observed Y values to fitted values.</p>
+      <p class="formula">Ŷ = a + bX</p>
+      <p class="formula">b = b_YX = Sxy / Sxx</p>
+      <p class="formula">a = ȳ − bx̄</p>
+      <p>The unique slope and intercept require Sxx &gt; 0. The squared vertical residuals are (y_i − ŷ_i)².</p>
+      <p class="status">Regression of Y on X: not yet implemented.</p>
+    </section>
+
+    <section class="card" aria-labelledby="regression-xy">
+      <h2 id="regression-xy">4. Regression of X on Y</h2>
+      <p>The inverse regression predicts the response X from Y, minimizing squared deviations in X: (x_i − x̂_i)². These are horizontal deviations when X is plotted on the horizontal axis.</p>
+      <p class="formula">X̂ = c + dY</p>
+      <p class="formula">d = b_XY = Sxy / Syy</p>
+      <p class="formula">c = x̄ − dȳ</p>
+      <p>The unique slope and intercept require Syy &gt; 0. This reverses the response and explanatory roles and changes the quantity minimized. In general, the second fitted line is not obtained by algebraically inverting the first; d is not generally 1/b. With both variances positive, they coincide as geometric lines only for perfect linear correlation.</p>
+      <p class="status">Regression of X on Y: not yet implemented.</p>
+    </section>
+
+    <section class="card" aria-labelledby="identity">
+      <h2 id="identity">5. Correlation–Regression Identity</h2>
+      <p>For the two OLS regressions with intercepts on the same paired observations, assuming Sxx &gt; 0 and Syy &gt; 0:</p>
+      <p class="formula">b_YX × b_XY = r²</p>
+      <p class="formula">√(b_YX × b_XY) = |r|</p>
+      <p>The square root recovers the magnitude of correlation, losing its sign. To recover the signed coefficient when r is defined:</p>
+      <p class="formula">r = sign(b_YX) × √(b_YX × b_XY)</p>
+      <p>Here sign(0) = 0. When covariance is nonzero, both slopes have the same sign as the covariance. When covariance is zero, both slopes are zero, under the positive variability assumptions above.</p>
+      <p class="status">Full proof and numerical verification: not yet implemented (Step 6).</p>
+    </section>
+
+    <section class="card" aria-labelledby="independence">
+      <h2 id="independence">6. Independence &amp; Uncorrelation</h2>
+      <p>Independence means that the joint probability of X belonging to any set A and Y belonging to any set B equals the product of the corresponding marginal probabilities.</p>
+      <p class="formula">P(X ∈ A, Y ∈ B) = P(X ∈ A) P(Y ∈ B)</p>
+      <p>For finite second moments, covariance is Cov(X, Y) = E[(X − E[X])(Y − E[Y])]. Uncorrelation means covariance equal to zero: Cov(X, Y) = 0. If both variances are positive, this is equivalent to zero population Pearson correlation.</p>
+      <p>Independence implies zero covariance, assuming the necessary moments exist; finite second moments are a sufficient condition. Zero covariance does not generally imply independence because nonlinear dependence may remain.</p>
+      <p>These are population properties. A zero sample covariance alone does not establish population independence. Statistical association does not establish causality.</p>
+      <p class="status">Proof and numerical counterexamples: not yet implemented (Step 7).</p>
+    </section>
+
+    <section class="card" aria-labelledby="conclusions">
+      <h2 id="conclusions">7. Results &amp; Conclusions</h2>
+      <p>This section will summarize the calculated association, both fitted regressions and their limitations after the analysis is implemented.</p>
+      <p class="status">Results and dataset conclusions: not yet implemented.</p>
+    </section>
+  </main>
+  <footer>Statistics — HW 8: Correlation &amp; Linear Regression</footer>
+</body>
+</html>
