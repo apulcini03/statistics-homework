@@ -36,18 +36,19 @@ test('HW8 setup: files, metadata, shared assets and valid local navigation', () 
   }
 });
 
-test('HW8 setup: assignment and seven ordered sections explicitly mark pending work', () => {
+test('HW8 setup: assignment and seven ordered sections are complete', () => {
   assert.match(text, /HW 8 — Correlation & Linear Regression/);
-  assert.match(text, /Step 5 of 8/);
+  assert.match(text, /Step 8 of 8 — Completed/);
   const actual = [...html.matchAll(/<section class="card" aria-labelledby="([^"]+)">/g)].map(m => m[1]);
   assert.deepEqual(actual, ['assignment', ...sections]);
   assert.deepEqual([...html.matchAll(/<li><a href="#([^"]+)">/g)].map(m => m[1]), sections);
   for (const id of sections) {
     const body = html.split(`<section class="card" aria-labelledby="${id}">`)[1].split('</section>')[0];
     assert.match(body, /<h2 id=/);
-    if (!['dataset', 'pearson', 'regression-yx', 'regression-xy'].includes(id)) assert.match(body, /class="status">[^<]*not yet implemented/);
+    assert.doesNotMatch(body, /not yet implemented/i);
   }
-  assert.match(text, /The slope-product identity verification and simulations are not yet implemented/);
+  assert.match(html, /id="independence-proof"/);
+  assert.match(html, /id="original-reference-scope"/);
 });
 
 test('HW8 theory: centered sums, covariance, Pearson and nonzero variability', () => {
@@ -81,17 +82,20 @@ test('HW8 theory: slope product is squared correlation; square root loses the si
   assert.match(text, /same paired observations, assuming Sxx > 0 and Syy > 0/);
   assert.match(text, /both slopes have the same sign as the covariance/);
   assert.match(text, /covariance is zero, both slopes are zero/);
-  assert.match(text, /Full proof and numerical verification: not yet implemented \(Step 6\)/);
+  assert.match(text, /Mathematical proof/);
+  assert.match(text, /Live numerical verification/);
 });
 
 test('HW8 theory: population independence, moments, uncorrelation and causality', () => {
-  for (const phrase of ['P(X ∈ A, Y ∈ B) = P(X ∈ A) P(Y ∈ B)',
-    'Cov(X, Y) = E[(X − E[X])(Y − E[Y])]', 'Cov(X, Y) = 0',
-    'Independence implies zero covariance, assuming the necessary moments exist',
-    'finite second moments are a sufficient condition', 'Zero covariance does not generally imply independence',
-    'A zero sample covariance alone does not establish population independence',
-    'Statistical association does not establish causality',
-    'Proof and numerical counterexamples: not yet implemented (Step 7)']) assert.ok(text.includes(phrase), phrase);
+  for (const formula of ['P(X ∈ A, Y ∈ B) = P(X ∈ A) P(Y ∈ B)',
+    'Cov(X, Y) = E[(X − E[X])(Y − E[Y])]', 'Cov(X, Y) = 0']) assert.ok(text.includes(formula), formula);
+  for (const pattern of [/finite second moments/i, /Independence implies zero covariance/i,
+    /Zero correlation does not generally imply independence/i,
+    /sample covariance[^.]*not[^.]*population independence/i,
+    /Statistical association[^.]*not[^.]*causality/i]) assert.match(text, pattern);
+  assert.match(html, /id="independence-proof"/);
+  assert.match(html, /id="nonlinear-counterexample"/);
+  assert.doesNotMatch(text, /not yet implemented/i);
 });
 
 test('HW8 dataset: synthetic finite numeric pairs, variable coordinates and imperfect positive association', () => {
@@ -117,13 +121,13 @@ test('HW8 dataset: synthetic finite numeric pairs, variable coordinates and impe
   assert.ok(xy > 0 && xy ** 2 < xx * yy);
 });
 
-test('HW8 setup: no premature slope-product identity calculations and safe rendering', () => {
-  assert.deepEqual(Object.keys(api), ['limits', 'defaultDataset', 'examples', 'pearsonTolerance', 'regressionTolerance', 'parseDataset', 'validateDataset',
-    'describeDataset', 'computePearsonCorrelation', 'computeRegressionYOnX', 'computeRegressionXOnY', 'formatNumber', 'dataset', 'statistics',
-    'pearson', 'regressionYOnX', 'regressionXOnY', 'activeExample', 'applyDataset', 'resetDataset', 'loadExample']);
+test('HW8 setup: safe rendering and read-only theoretical/conclusion sections', () => {
+  assert.deepEqual(Object.keys(api), ['limits', 'defaultDataset', 'examples', 'pearsonTolerance', 'regressionTolerance', 'identityTolerances', 'parseDataset', 'validateDataset',
+    'describeDataset', 'computePearsonCorrelation', 'computeRegressionYOnX', 'computeRegressionXOnY', 'verifyCorrelationRegressionIdentity', 'formatNumber', 'dataset', 'statistics',
+    'pearson', 'regressionYOnX', 'regressionXOnY', 'identity', 'activeExample', 'applyDataset', 'resetDataset', 'loadExample']);
   assert.doesNotMatch(source, /\b(?:innerHTML|outerHTML|insertAdjacentHTML|eval)\b/);
   assert.doesNotMatch(html, /\bon\w+\s*=/i);
-  const future = html.slice(html.indexOf('<section class="card" aria-labelledby="identity">'));
+  const future = html.slice(html.indexOf('<section class="card" aria-labelledby="independence">'));
   assert.doesNotMatch(future, /<(?:canvas|input|button|select|output|form)\b/i);
   const formulas = [...html.matchAll(/<p class="formula">([^<]*)<\/p>/g)].map(m => m[1]);
   for (const formula of formulas) {

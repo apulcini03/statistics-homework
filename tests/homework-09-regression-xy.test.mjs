@@ -186,5 +186,5 @@ test('HW8 OLS XY: pure computation, example changes, invalid apply and reset pre
   assert.throws(()=>api.applyDataset('NaN,2\n3,4')); assert.equal(api.regressionXOnY,inverse); assert.equal(api.dataset,dataset);
   api.applyDataset('7,1\n7,3'); assert.equal(api.regressionYOnX.status,'undefined'); assert.equal(api.regressionXOnY.status,'defined');
   api.resetDataset(); close(api.regressionXOnY.c,-31/42); assert.equal(api.activeExample,'A');
-  assert.ok(!Object.keys(api).some(name=>/identity/i.test(name)));
+  assert.equal(api.identity.status,'Verified');
 });

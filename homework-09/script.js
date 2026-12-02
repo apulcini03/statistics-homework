@@ -23,6 +23,7 @@ const CorrelationRegression = (() => {
   });
   const pearsonTolerance = 32 * Number.EPSILON;
   const regressionTolerance = 256 * Number.EPSILON;
+  const identityTolerances = Object.freeze({ absolute: 32 * Number.EPSILON, relative: 128 * Number.EPSILON });
 
   function numericalError() {
     return new RangeError('Numerical range or precision limit exceeded. Use less extreme values or rescale the input explicitly. The active dataset has not changed.');
@@ -302,6 +303,114 @@ const CorrelationRegression = (() => {
       linePoints, checks: model.checks });
   }
 
+  // Signed binary scientific notation preserves products beyond the normal
+  // double range. Only bounded mantissas are multiplied; source coefficients
+  // and Pearson r are never recomputed or replaced by an identity formula.
+  function identityNormalize(mantissa, exponent = 0) {
+    if (mantissa === 0) return Object.freeze({ mantissa: 0, exponent: 0 });
+    const shift = Math.min(1023, Math.floor(Math.log2(Math.abs(mantissa))));
+    let m = mantissa / (2 ** shift), e = exponent + shift;
+    if (Math.abs(m) >= 2) { m /= 2; e++; }
+    if (Math.abs(m) < 1) { m *= 2; e--; }
+    return Object.freeze({ mantissa: m, exponent: e });
+  }
+
+  function identityProduct(left, right) {
+    const a = identityNormalize(left), b = identityNormalize(right);
+    return identityNormalize(a.mantissa * b.mantissa, a.exponent + b.exponent);
+  }
+
+  function identityNumber(value) {
+    if (value.mantissa === 0) return 0;
+    if (value.exponent < -1022 || value.exponent > 1023) return null;
+    const number = value.mantissa * (2 ** value.exponent);
+    return Number.isFinite(number) && Math.abs(number) >= minNormal ? number : null;
+  }
+
+  function identityCompare(left, right) {
+    const exponent = left.mantissa === 0 ? right.exponent : right.mantissa === 0 ? left.exponent
+      : Math.max(left.exponent, right.exponent);
+    const a = left.mantissa === 0 ? 0 : left.mantissa * (2 ** (left.exponent - exponent));
+    const b = right.mantissa === 0 ? 0 : right.mantissa * (2 ** (right.exponent - exponent));
+    const error = Math.abs(a - b), magnitude = Math.max(Math.abs(a), Math.abs(b));
+    // Both tolerances apply after the SAME binary rescaling. A fixed absolute
+    // epsilon on the original values would wrongly accept large relative errors
+    // for tiny correlations. Exact structural zeros are also checked separately.
+    const tolerance = identityTolerances.absolute + identityTolerances.relative * magnitude;
+    return Object.freeze({ passed: error <= tolerance, normalizedError: error,
+      normalizedTolerance: tolerance, commonExponent: exponent,
+      relativeError: magnitude === 0 ? 0 : error / magnitude,
+      errorScaled: identityNormalize(error, exponent) });
+  }
+
+  function verifyCorrelationRegressionIdentity(stats, pearsonResult, forward, inverse) {
+    const currentNumber = (result, key) => result?.status === 'defined' && Number.isFinite(result[key]) ? result[key] : null;
+    const result = {
+      r: currentNumber(pearsonResult, 'r'), rSquared: null,
+      bYX: currentNumber(forward, 'b'), bXY: currentNumber(inverse, 'd'),
+      slopeProduct: null, sqrtProduct: null, reconstructedR: null, covarianceSign: null,
+      absoluteError: null, reconstructionError: null,
+      rSquaredScaled: null, productScaled: null, errorScaled: null, reconstructionErrorScaled: null,
+      productComparison: null, reconstructionComparison: null, usedScaledRepresentation: false,
+      tolerances: identityTolerances
+    };
+    const finish = (status, reason) => Object.freeze({ ...result, status, reason });
+    if (!stats || !Number.isSafeInteger(stats.n) || stats.n < 2
+      || !['Sxx', 'Syy', 'Sxy'].every(key => typeof stats[key] === 'number' && Number.isFinite(stats[key])
+        && (stats[key] === 0 || Math.abs(stats[key]) >= minNormal)) || stats.Sxx < 0 || stats.Syy < 0
+      || ((stats.Sxx === 0 || stats.Syy === 0) && stats.Sxy !== 0)) {
+      return finish('Unavailable', 'Valid, mutually consistent descriptive statistics are required.');
+    }
+    result.covarianceSign = Math.sign(stats.Sxy) || 0;
+    const required = [['Pearson', pearsonResult], ['Y on X regression', forward], ['X on Y regression', inverse]];
+    if (required.some(([, value]) => !value || !['defined', 'undefined', 'unavailable'].includes(value.status))) {
+      return finish('Unavailable', 'A required Pearson or regression result is missing or has an invalid status.');
+    }
+    const unavailable = required.find(([, value]) => value.status === 'unavailable');
+    if (unavailable) return finish('Unavailable', `${unavailable[0]} is Unavailable. ${unavailable[1].reason || ''}`.trim());
+    if (stats.Sxx === 0 || stats.Syy === 0) {
+      return finish('Undefined', 'The identity requires Sxx > 0 and Syy > 0. A constant variable makes Pearson or an ordinary OLS slope undefined; zero is not substituted.');
+    }
+    const undefinedResult = required.find(([, value]) => value.status === 'undefined');
+    if (undefinedResult) return finish('Undefined', `${undefinedResult[0]} is Undefined. ${undefinedResult[1].reason || ''}`.trim());
+    if (forward.n !== stats.n || inverse.n !== stats.n
+      || ![result.r, result.bYX, result.bXY].every(value => typeof value === 'number'
+        && Number.isFinite(value) && (value === 0 || Math.abs(value) >= minNormal)) || Math.abs(result.r) > 1) {
+      return finish('Unavailable', 'The supplied coefficients must be finite normal numbers or zero, with matching observation counts and Pearson r in [−1, 1].');
+    }
+    // Two independent products of the actual supplied numbers, not r² copied
+    // into the slope product. No Sxy/Sxx or Sxy/Syy divisions are performed here.
+    result.rSquaredScaled = identityProduct(result.r, result.r);
+    result.productScaled = identityProduct(result.bYX, result.bXY);
+    result.rSquared = identityNumber(result.rSquaredScaled);
+    result.slopeProduct = identityNumber(result.productScaled);
+    result.productComparison = identityCompare(result.rSquaredScaled, result.productScaled);
+    result.errorScaled = result.productComparison.errorScaled;
+    result.absoluteError = identityNumber(result.errorScaled);
+    if (result.productScaled.mantissa >= 0) {
+      const e = Math.floor(result.productScaled.exponent / 2);
+      const odd = result.productScaled.exponent - 2 * e;
+      const root = Math.sqrt(result.productScaled.mantissa * (odd === 1 ? 2 : 1)) * (2 ** e);
+      if (Number.isFinite(root) && (root === 0 || root >= minNormal)) {
+        result.sqrtProduct = root;
+        result.reconstructedR = result.covarianceSign * root || 0;
+        result.reconstructionComparison = identityCompare(identityNormalize(result.r), identityNormalize(result.reconstructedR));
+        result.reconstructionErrorScaled = result.reconstructionComparison.errorScaled;
+        result.reconstructionError = identityNumber(result.reconstructionErrorScaled);
+      }
+    }
+    result.usedScaledRepresentation = [[result.rSquared, result.rSquaredScaled], [result.slopeProduct, result.productScaled],
+      [result.absoluteError, result.errorScaled], [result.reconstructionError, result.reconstructionErrorScaled]]
+      .some(([value, scaled]) => value === null && scaled !== null);
+    if (![result.r, result.bYX, result.bXY].every(value => (Math.sign(value) || 0) === result.covarianceSign)) {
+      return finish('Unavailable', 'The signs of Pearson r and both slopes must match sign(Sxy); when Sxy = 0 all three must be exactly zero. The supplied results violate this condition.');
+    }
+    if (!result.productComparison.passed || !result.reconstructionComparison?.passed || result.sqrtProduct === null) {
+      return finish('Unavailable', 'The supplied slope product or sign-corrected correlation disagrees with Pearson beyond the normalized absolute and relative tolerances.');
+    }
+    return finish('Verified', 'Both numerical comparisons pass using the actual stored slopes and sign(Sxy), without rounding the inputs or substituting r² for their product.');
+  }
+
   function formatNumber(value) {
     if (!Number.isFinite(value)) throw numericalError();
     // Display precision only; calculations and state retain the original numbers.
@@ -315,28 +424,32 @@ const CorrelationRegression = (() => {
   let pearson = computePearsonCorrelation(statistics);
   let regressionYOnX = computeRegressionYOnX(dataset, statistics);
   let regressionXOnY = computeRegressionXOnY(dataset, statistics);
+  let identity = verifyCorrelationRegressionIdentity(statistics, pearson, regressionYOnX, regressionXOnY);
   let activeExample = 'A';
   function commit(pairs, exampleId) {
     const next = describeDataset(pairs); // Complete validation before changing any active state.
     const nextPearson = computePearsonCorrelation(next);
     const nextRegression = computeRegressionYOnX(pairs, next);
     const nextInverse = computeRegressionXOnY(pairs, next);
+    const nextIdentity = verifyCorrelationRegressionIdentity(next, nextPearson, nextRegression, nextInverse);
     dataset = Object.freeze(pairs.map(pair => Object.freeze({ x: pair.x, y: pair.y })));
     statistics = next;
     pearson = nextPearson;
     regressionYOnX = nextRegression;
     regressionXOnY = nextInverse;
+    identity = nextIdentity;
     activeExample = exampleId;
     return statistics;
   }
   return Object.freeze({
-    limits, defaultDataset, examples, pearsonTolerance, regressionTolerance,
-    parseDataset, validateDataset, describeDataset, computePearsonCorrelation, computeRegressionYOnX, computeRegressionXOnY, formatNumber,
+    limits, defaultDataset, examples, pearsonTolerance, regressionTolerance, identityTolerances,
+    parseDataset, validateDataset, describeDataset, computePearsonCorrelation, computeRegressionYOnX, computeRegressionXOnY, verifyCorrelationRegressionIdentity, formatNumber,
     get dataset() { return dataset; },
     get statistics() { return statistics; },
     get pearson() { return pearson; },
     get regressionYOnX() { return regressionYOnX; },
     get regressionXOnY() { return regressionXOnY; },
+    get identity() { return identity; },
     get activeExample() { return activeExample; },
     applyDataset(text) { return commit(parseDataset(text), null); },
     resetDataset() { return commit(defaultDataset, 'A'); },
@@ -530,12 +643,39 @@ function initializeDatasetUI() {
         : 'The X on Y line is parameterized by the observed Y range using (predicted X, Y). Horizontal residuals keep Y constant.';
   }
 
+  function renderIdentity() {
+    const result = api.identity;
+    const display = (number, scaled) => number !== null ? String(number) : scaled
+      ? `${scaled.mantissa} × 2^${scaled.exponent} (scaled)` : result.status;
+    byId('identity-status').textContent = result.status;
+    for (const [id, key, scaledKey] of [
+      ['r', 'r'], ['rSquared', 'rSquared', 'rSquaredScaled'], ['bYX', 'bYX'], ['bXY', 'bXY'],
+      ['product', 'slopeProduct', 'productScaled'], ['root', 'sqrtProduct'], ['reconstructed', 'reconstructedR'],
+      ['error', 'absoluteError', 'errorScaled'], ['reconstruction-error', 'reconstructionError', 'reconstructionErrorScaled']
+    ]) byId('identity-' + id).textContent = display(result[key], result[scaledKey]);
+    byId('identity-sign').textContent = result.covarianceSign === null ? result.status
+      : result.covarianceSign > 0 ? '+1' : String(result.covarianceSign);
+    byId('identity-reason').textContent = result.reason;
+    byId('identity-explanation').textContent = result.status === 'Undefined'
+      ? 'Pearson and both OLS slopes must be defined to verify this identity. A constant variable cannot be treated as zero correlation.'
+      : result.status === 'Unavailable'
+        ? 'The current results do not support a reliable numerical verification. Available values are shown for diagnosis; a discrepancy is not treated as Verified.'
+      : result.covarianceSign < 0
+        ? `Both slopes are negative because Sxy < 0. The nonnegative square root (${result.sqrtProduct}) gives |r|, not the negative r. Multiplying by sign(Sxy) = −1 reconstructs the negative correlation.`
+        : result.covarianceSign > 0
+          ? 'Both slopes are positive because Sxy > 0. The square root gives |r|; sign(Sxy) = +1 reconstructs the positive correlation.'
+          : 'Both centered sums of squares are positive, while Sxy, r and both slopes are zero. The identity is Verified, not Undefined. Zero linear correlation does not imply independence.';
+    byId('identity-scaled-note').textContent = result.usedScaledRepresentation
+      ? 'Some values are shown as mantissa × 2^exponent because an ordinary normal double cannot represent them reliably. The comparison uses those scaled values; no nonzero product or error is replaced with zero.' : '';
+  }
+
   function render() {
     renderTable();
     renderStatistics();
     renderPearson();
     renderRegression();
     renderInverseRegression();
+    renderIdentity();
     renderScatter();
   }
 

@@ -11,7 +11,7 @@ after(async () => {
   }
 });
 
-test('HW8 browser: English semantic structure, shared blue header, dataset and inactive future sections', async () => {
+test('HW8 browser: English semantic structure, shared blue header, dataset and completed theory sections', async () => {
   await browser.navigate(9);
   const state = await browser.evaluate(`({
     language: document.documentElement.lang,
@@ -28,15 +28,16 @@ test('HW8 browser: English semantic structure, shared blue header, dataset and i
   assert.deepEqual(state.headings, ['Assignment', '1. Dataset & Descriptive Statistics', '2. Pearson Correlation',
     '3. Regression of Y on X', '4. Regression of X on Y', '5. Correlation–Regression Identity',
     '6. Independence & Uncorrelation', '7. Results & Conclusions']);
-  assert.equal(state.statuses.length, 3);
-  assert.ok(state.statuses.every(s => s.includes('not yet implemented')));
+  assert.equal(state.statuses.length, 0);
+  assert.equal(await browser.evaluate("document.querySelectorAll('#independence-proof, #nonlinear-counterexample, #original-reference-scope').length"), 3);
   assert.match(state.header, /linear-gradient.*22, 59, 115.*37, 99, 166/);
   assert.ok(state.styles.some(s => s?.endsWith('/css/style.css')));
   assert.equal(state.active, 8);
   assert.ok(state.resources.includes('/css/style.css'));
   assert.ok(state.resources.includes('/homework-09/script.js'));
   assert.ok(state.api.includes('describeDataset'));
-  assert.ok(!state.api.some(name => /identity/i.test(name)));
+  assert.ok(state.api.includes('verifyCorrelationRegressionIdentity'));
+  assert.ok(state.api.includes('identity'));
   assert.ok(state.dataset.length >= 8);
   assert.ok(state.dataset.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
 });

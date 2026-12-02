@@ -32,6 +32,7 @@
       margin: 12px 0; padding: 12px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; background: white; }
     #load-example { max-width: 100%; white-space: normal; }
     #active-dataset-source { font-weight: bold; }
+    #identity-results dd { font-size: 0.95rem; }
     #regression-equation, #inverse-regression-equation { font-weight: bold; }
     #residual-control, #horizontal-residual-control { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0; }
     #show-residuals, #show-horizontal-residuals { flex: 0 0 auto; margin-top: 6px; }
@@ -53,7 +54,7 @@
   <header>
     <h1>HW 8 — Correlation &amp; Linear Regression</h1>
     <p>Statistics for Cybersecurity</p>
-    <p>Step 5 of 8 — Regression of X on Y</p>
+    <p>Step 8 of 8 — Completed</p>
   </header>
   <main>
     <a href="../index.html" class="homework-button">← Back to homepage</a>
@@ -61,7 +62,7 @@
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
       <p>Explore linear association between paired observations, fit ordinary least squares lines in both directions, and examine the connection between correlation, regression and independence.</p>
-      <p>Edit paired numeric data, inspect descriptive statistics and Pearson correlation, and fit ordinary least squares in both directions. The default dataset is Synthetic illustrative data. The slope-product identity verification and simulations are not yet implemented.</p>
+      <p>Edit paired numeric data, inspect Pearson correlation, fit ordinary least squares in both directions and verify the correlation–regression identity. The default dataset is Synthetic illustrative data. The population-level independence proof, nonlinear counterexample and scientific conclusions complete the theoretical discussion.</p>
       <nav aria-label="Page sections">
         <ul>
           <li><a href="#dataset">Dataset &amp; Descriptive Statistics</a></li>
@@ -77,7 +78,7 @@
 
     <section class="card" aria-labelledby="dataset">
       <h2 id="dataset">1. Dataset &amp; Descriptive Statistics</h2>
-      <p><strong>Synthetic illustrative data</strong>: paired observations with abstract variables X and Y, available as <code>CorrelationRegression.dataset</code> in script.js. These are teaching examples, not empirical evidence about a population or a causal mechanism.</p>
+      <p>The default dataset and built-in examples are <strong>Synthetic illustrative data</strong>, with abstract variables X and Y. The active paired observations are available as <code>CorrelationRegression.dataset</code> in script.js. The built-in observations are teaching examples, not empirical evidence about a population or a causal mechanism.</p>
       <p>Each observation has the form <code>{x: number, y: number}</code>. For n paired observations, x̄ and ȳ denote the sample means; all sums below run from i = 1 to n.</p>
       <p class="formula">Sxx = Σ(x_i − x̄)²</p>
       <p class="formula">Syy = Σ(y_i − ȳ)²</p>
@@ -184,6 +185,9 @@
       <p class="formula">Ŷ = a + bX</p>
       <p class="formula">b = b_YX = Sxy / Sxx</p>
       <p class="formula">a = ȳ − bx̄</p>
+      <p>To derive these coefficients, minimize Q(a, b) = Σ(y_i − a − bx_i)². Setting both partial derivatives to zero gives the normal equations:</p>
+      <p class="formula">Σ(y_i − a − bx_i) = 0; Σx_i(y_i − a − bx_i) = 0</p>
+      <p>The first gives a = ȳ − bx̄. Substituting it into the second and centering gives Sxy − bSxx = 0, hence b = Sxy / Sxx. When Sxx &gt; 0, this quadratic objective is strictly convex in (a, b), so these coefficients are the unique least-squares minimum.</p>
       <p>The unique slope and intercept require Sxx &gt; 0. The squared vertical residuals are (y_i − ŷ_i)².</p>
       <p class="formula">ŷ_i = a + bx_i; residual_i = y_i − ŷ_i</p>
       <p class="formula">SSE = Σ(y_i − ŷ_i)²; SST = Syy; SSR = Σ(ŷ_i − ȳ)²</p>
@@ -246,36 +250,133 @@
         <tbody id="inverse-regression-body"></tbody>
       </table>
       <h3>Comparing the two regression directions</h3>
-      <p id="regression-comparison">Y on X minimizes squared vertical errors; X on Y minimizes squared horizontal errors. Both pass through (x̄, ȳ) when defined, but they are generally different lines. The X on Y regression is not normally the algebraic inverse of the Y on X regression. Perfect linear relationships, including two distinct observations with both variables varying, give geometric coincidence despite equations written in different directions.</p>
+      <p id="regression-comparison">Y on X minimizes squared vertical errors; X on Y minimizes squared horizontal errors. Both pass through (x̄, ȳ) when defined, but they are generally different lines. The X on Y regression is not normally the algebraic inverse of the Y on X regression. With both variables varying, perfect linear relationships, including two distinct observations, give geometric coincidence despite equations written in different directions.</p>
       <p>The graph always keeps X horizontal and Y vertical. The X on Y fit is drawn parametrically as (x̂(y), y) over the observed Y range. When d = 0, it is the vertical line X = x̄; this includes zero covariance with both variables varying. The drawing does not create Y predictions or refit Y on X.</p>
-      <p><a href="#dataset">Compare the two lines and independently toggle vertical and horizontal residuals</a>. The slope-product identity proof remains reserved for Step 6.</p>
+      <p><a href="#dataset">Compare the two lines and independently toggle vertical and horizontal residuals</a>. The following section derives and numerically checks the slope-product identity.</p>
     </section>
 
     <section class="card" aria-labelledby="identity">
       <h2 id="identity">5. Correlation–Regression Identity</h2>
       <p>For the two OLS regressions with intercepts on the same paired observations, assuming Sxx &gt; 0 and Syy &gt; 0:</p>
+      <h3>Mathematical proof</h3>
+      <p>Use the centered sums already defined above. Both denominators must be positive, and n must be at least two.</p>
+      <p class="formula">b_YX = Sxy / Sxx; b_XY = Sxy / Syy</p>
+      <p class="formula">r = Sxy / √(Sxx × Syy)</p>
+      <p>Multiplying the two slope definitions gives:</p>
+      <p class="formula">b_YX × b_XY = (Sxy / Sxx) × (Sxy / Syy) = Sxy² / (Sxx × Syy) = r²</p>
       <p class="formula">b_YX × b_XY = r²</p>
+      <p>The square root is nonnegative, so taking it on both sides gives the magnitude rather than the signed coefficient:</p>
       <p class="formula">√(b_YX × b_XY) = |r|</p>
       <p>The square root recovers the magnitude of correlation, losing its sign. To recover the signed coefficient when r is defined:</p>
+      <p class="formula">r = sign(Sxy) × √(b_YX × b_XY)</p>
+      <p>Since Sxx and Syy are positive, both slopes have the same sign as Sxy, giving the equivalent expression:</p>
       <p class="formula">r = sign(b_YX) × √(b_YX × b_XY)</p>
       <p>Here sign(0) = 0. When covariance is nonzero, both slopes have the same sign as the covariance. When covariance is zero, both slopes are zero, under the positive variability assumptions above.</p>
-      <p class="status">Full proof and numerical verification: not yet implemented (Step 6).</p>
+      <ul>
+        <li>If Sxy &gt; 0, both slopes are positive and r &gt; 0.</li>
+        <li>If Sxy &lt; 0, both slopes are negative and r &lt; 0. Their product is still positive: its positive square root cannot return a negative r on its own.</li>
+        <li>If Sxy = 0, both slopes and r are zero. With both variances positive, the identity is defined and valid.</li>
+      </ul>
+      <p>For n &gt; 1, sample covariance Sxy / (n − 1) has the same sign as Sxy. This proof uses the definitions of two different OLS slopes; it does not obtain one regression by algebraically inverting the other.</p>
+
+      <h3>Live numerical verification</h3>
+      <p>The exact identity in real arithmetic is distinct from this floating-point consistency check. The panel uses the actual stored Pearson and OLS results for the active observations. Values below show their full stored double-precision text; comparisons use unrounded inputs.</p>
+      <dl class="statistics" id="identity-results" aria-live="polite">
+        <div><dt>Verification status</dt><dd id="identity-status"></dd></div>
+        <div><dt>Pearson r</dt><dd id="identity-r"></dd></div>
+        <div><dt>Slope Y on X (b_YX)</dt><dd id="identity-bYX"></dd></div>
+        <div><dt>Slope X on Y (b_XY)</dt><dd id="identity-bXY"></dd></div>
+        <div><dt>Product of regression slopes</dt><dd id="identity-product"></dd></div>
+        <div><dt>r squared</dt><dd id="identity-rSquared"></dd></div>
+        <div><dt>Geometric mean of slopes (√product)</dt><dd id="identity-root"></dd></div>
+        <div><dt>Covariance sign: sign(Sxy)</dt><dd id="identity-sign"></dd></div>
+        <div><dt>Sign-corrected correlation</dt><dd id="identity-reconstructed"></dd></div>
+        <div><dt>Absolute numerical error |r² − slope product|</dt><dd id="identity-error"></dd></div>
+        <div><dt>Reconstruction error |r − reconstructed r|</dt><dd id="identity-reconstruction-error"></dd></div>
+      </dl>
+      <p id="identity-explanation"></p>
+      <p id="identity-reason"></p>
+      <p id="identity-scaled-note"></p>
+      <p>Here “geometric mean of slopes” means the nonnegative square root of their product, including when both slopes are negative. It represents |r|, not a signed correlation.</p>
+      <details id="identity-numerics">
+        <summary>Numerical comparison and limits</summary>
+        <p>Each product is calculated independently from its supplied factors using a signed binary mantissa and exponent. The square root is evaluated from that representation, avoiding overflow or underflow of a temporary product. Values outside the reliable normal-double range remain visible in scaled notation instead of being replaced with zero.</p>
+        <p>For each comparison, both sides are divided by the same power of two. The normalized absolute error must be at most 32 × machine epsilon plus 128 × machine epsilon times the larger normalized magnitude. These conservative allowances cover rounding in the source results, multiplication and square root. Applying the absolute allowance after common rescaling prevents large relative discrepancies near zero from passing. Covariance sign and exact structural zeros are checked separately; no coefficients are clamped or replaced.</p>
+        <p>Verified confirms numerical consistency within this tolerance; it does not independently prove that supplied results belong to a particular dataset. Undefined means that positive variability is absent or a required source is undefined. Unavailable propagates an unreliable source, invalid input or a disagreement beyond tolerance. The producer limits from the earlier steps still apply.</p>
+      </details>
+      <h3>Connection with the two lines</h3>
+      <p>When both regressions are defined, both pass through the centroid (x̄, ȳ). With both variables varying and |r| = 1, they coincide geometrically on the common X–Y plane. For 0 &lt; |r| &lt; 1, they are generally distinct. For r = 0, Y on X is the horizontal line Y = ȳ and X on Y is the vertical line X = x̄; they meet at the centroid. These observations refer to the existing scatter plot, without introducing another simulation.</p>
     </section>
 
     <section class="card" aria-labelledby="independence">
       <h2 id="independence">6. Independence &amp; Uncorrelation</h2>
-      <p>Independence means that the joint probability of X belonging to any set A and Y belonging to any set B equals the product of the corresponding marginal probabilities.</p>
+      <h3>Population definitions</h3>
+      <p id="independence-definition"><strong>Independence:</strong> random variables X and Y are independent if, for every pair of measurable sets A and B of possible values, the joint probability equals the product of the marginal probabilities:</p>
       <p class="formula">P(X ∈ A, Y ∈ B) = P(X ∈ A) P(Y ∈ B)</p>
-      <p>For finite second moments, covariance is Cov(X, Y) = E[(X − E[X])(Y − E[Y])]. Uncorrelation means covariance equal to zero: Cov(X, Y) = 0. If both variances are positive, this is equivalent to zero population Pearson correlation.</p>
-      <p>Independence implies zero covariance, assuming the necessary moments exist; finite second moments are a sufficient condition. Zero covariance does not generally imply independence because nonlinear dependence may remain.</p>
-      <p>These are population properties. A zero sample covariance alone does not establish population independence. Statistical association does not establish causality.</p>
-      <p class="status">Proof and numerical counterexamples: not yet implemented (Step 7).</p>
+      <p id="uncorrelation-definition"><strong>Uncorrelation:</strong> random variables with finite second moments are uncorrelated when Cov(X, Y) = 0. Covariance has the equivalent forms:</p>
+      <p class="formula" id="population-covariance-formula">Cov(X, Y) = E[(X − E[X])(Y − E[Y])] = E[XY] − E[X]E[Y]</p>
+      <p class="formula">Corr(X, Y) = Cov(X, Y) / √(Var(X) × Var(Y))</p>
+      <p id="population-correlation-conditions">Population Pearson correlation is defined only when both variances are finite and strictly positive. If a variable is constant, covariance is zero under these moment assumptions, but Pearson correlation is undefined because its denominator is zero. Zero covariance and a defined zero correlation are therefore different statements.</p>
+
+      <div id="independence-proof">
+        <h3>Proof: independence implies uncorrelation</h3>
+        <p>Assume X and Y are independent, with E[X²] &lt; ∞ and E[Y²] &lt; ∞. These finite second moments ensure finite first moments and an integrable product; by Cauchy–Schwarz:</p>
+        <p class="formula">E[|XY|] ≤ √(E[X²] E[Y²]) &lt; ∞</p>
+        <p>Independence makes the joint law the product of the marginal laws. Integrability permits the expectation to factorize:</p>
+        <p class="formula">E[XY] = E[X]E[Y]</p>
+        <p>Substitute this equality into the expanded covariance formula:</p>
+        <p class="formula">Cov(X, Y) = E[XY] − E[X]E[Y] = E[X]E[Y] − E[X]E[Y] = 0</p>
+        <p><strong>Independent random variables with finite second moments are uncorrelated.</strong> If both variances are positive, Corr(X, Y) = 0 as well. This is a theoretical property of the population random variables; it requires no observed sample and is not proved by a sample correlation.</p>
+      </div>
+
+      <div id="nonlinear-counterexample">
+        <h3>Counterexample: zero correlation without independence</h3>
+        <p>Define a probability model explicitly, using the same support as synthetic example D:</p>
+        <p class="formula">X ~ Uniform({−2, −1, 0, 1, 2}); P(X = x) = 1/5 for each support value; Y = X²</p>
+        <p>Every support point has probability 1/5, so the population expectations are the following weighted sums:</p>
+        <p class="formula">E[X] = (−2 − 1 + 0 + 1 + 2)/5 = <data value="0" data-reference="counter-mean-x">0</data></p>
+        <p class="formula">E[Y] = E[X²] = (4 + 1 + 0 + 1 + 4)/5 = <data value="2" data-reference="counter-mean-y">2</data></p>
+        <p class="formula">E[XY] = E[X³] = (−8 − 1 + 0 + 1 + 8)/5 = <data value="0" data-reference="counter-mean-xy">0</data></p>
+        <p class="formula">Cov(X, Y) = 0 − 0 × 2 = <data value="0" data-reference="counter-covariance">0</data></p>
+        <p class="formula">Var(X) = <data value="2" data-reference="counter-variance-x">2</data> &gt; 0; Var(Y) = <data value="2.8" data-reference="counter-variance-y">14/5</data> &gt; 0; Corr(X, Y) = 0</p>
+        <p>The variances are positive: E[Y²] = E[X⁴] = 34/5, hence Var(Y) = 34/5 − 2² = 14/5. Nevertheless, X and Y are dependent. Since P(X = 0) = <data value="0.2" data-reference="counter-probability-x-zero">1/5</data> &gt; 0, the following conditional probability is well-defined:</p>
+        <p class="formula">P(Y = 0 | X = 0) = <data value="1" data-reference="counter-conditional-zero">1</data>, whereas P(Y = 0) = <data value="0.2" data-reference="counter-marginal-zero">1/5</data></p>
+        <p>The conditional and marginal probabilities differ, which rules out independence. <strong>Zero correlation does not generally imply independence.</strong> The deterministic, nonconstant relationship Y = X² is nonlinear dependence that Pearson correlation does not capture.</p>
+      </div>
+
+      <div id="population-sample-distinction">
+        <h3>Population statements versus sample calculations</h3>
+        <p>Population covariance is a theoretical expected value under a specified joint probability law. Sample covariance is computed from paired observations; this application uses s_xy = Sxy / (n − 1), and its displayed Pearson r is a sample coefficient.</p>
+        <p>A finite sample drawn from independent population variables can have a nonzero sample correlation. Conversely, an exactly zero sample correlation does not establish independence of the population. A zero sample covariance alone does not establish population independence.</p>
+        <p>In the counterexample, the five pairs enumerate the support of an explicitly defined uniform discrete model. Weighting each by 1/5 gives exact population expectations; merely observing or loading those pairs does not establish that probability law. The theoretical means equal the column averages because uniform weights were specified, not because a sample proves the theorem.</p>
+        <p>Loading example D still makes the app treat those pairs as a dataset: its sample variances use n − 1 = 4, giving 5/2 for X and 7/2 for Y. The model's population variances instead use the stated probabilities and equal 2 and 14/5. These conventions must not be interchanged.</p>
+      </div>
+
+      <div id="population-regression-link">
+        <h3>Connection with linear regression</h3>
+        <p>Independence implies zero covariance, assuming the necessary moments exist; finite second moments are a sufficient condition. With both population variances positive, the population least-squares slopes with intercepts are Cov(X, Y)/Var(X) and Cov(X, Y)/Var(Y), so both are zero under independence.</p>
+        <p>This population statement does not force the sample OLS slopes b and d shown above to be zero in a finite dataset. Absence of a linear relationship does not exclude nonlinear dependence, as the uniform-square model demonstrates. Statistical association does not establish causality; neither population linear projections nor sample OLS fits automatically identify a causal mechanism.</p>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="conclusions">
       <h2 id="conclusions">7. Results &amp; Conclusions</h2>
-      <p>This section will summarize the calculated association, both fitted regressions and their limitations after the analysis is implemented.</p>
-      <p class="status">Results and dataset conclusions: not yet implemented.</p>
+      <p id="original-reference-scope">The numerical references below describe the original eight Synthetic illustrative data pairs, regardless of the currently loaded dataset. The live panels above describe the active observations.</p>
+      <h3>Correlation</h3>
+      <p>The original centered sums are Sxx = <data value="42" data-reference="original-sxx">42</data>, Syy = <data value="42" data-reference="original-syy">42</data> and Sxy = <data value="40" data-reference="original-sxy">40</data>. Pearson r = <data value="0.9523809523809523" data-reference="original-r">20/21</data> ≈ 0.952381 describes a strong positive linear association observed in this synthetic dataset. This description is specific to these observations, not a universal threshold, population inference or causal claim.</p>
+      <h3>Regression</h3>
+      <p class="formula">Ŷ = <data value="1.2142857142857142" data-reference="original-a">17/14</data> + (<data value="0.9523809523809523" data-reference="original-b">20/21</data>)X</p>
+      <p class="formula">X̂ = <data value="-0.7380952380952381" data-reference="original-c">−31/42</data> + (<data value="0.9523809523809523" data-reference="original-d">20/21</data>)Y</p>
+      <p>These solve distinct OLS problems with intercepts: the first minimizes squared vertical residuals, the second squared horizontal residuals. Both pass through the sample centroid (<data value="4.5" data-reference="original-mean-x">4.5</data>, <data value="5.5" data-reference="original-mean-y">5.5</data>), but are generally not algebraic inverses. For either simple OLS fit with an intercept and positive variances, R² = r²; here both equal <data value="0.9070294784580499" data-reference="original-r-squared">400/441</data> ≈ 0.907029. If the response is constant, R² is undefined because its total sum of squares is zero.</p>
+      <h3>Correlation–Regression Identity</h3>
+      <p class="formula">b_YX × b_XY = <data value="0.9070294784580499" data-reference="original-slope-product">400/441</data> = r²</p>
+      <p class="formula">r = sign(Sxy) × √(b_YX × b_XY)</p>
+      <p>For negative correlation, the square root alone returns |r|; the covariance sign restores the negative sign. The mathematical identity is exact, while its numerical verification allows only the documented floating-point tolerance.</p>
+      <h3>Independence</h3>
+      <p class="formula">Independence ⇒ E[XY] = E[X]E[Y] ⇒ Cov(X, Y) = 0</p>
+      <p>This implication holds under finite second moments. The converse fails in general: the stated uniform model with Y = X² is uncorrelated but dependent. Neither zero nor nonzero sample correlation alone proves population independence.</p>
+      <h3>Limitations</h3>
+      <p>Finite datasets do not by themselves establish population independence or causality. Pearson measures linear association and may miss nonlinear dependence. Population interpretations require the stated moment and positive-variance conditions; generalizing sample OLS fits requires justified sampling and model assumptions. Floating-point rounding and range limits can make numerical results unavailable, and zero variances can make Pearson or a regression undefined.</p>
     </section>
   </main>
   <footer>Statistics — HW 8: Correlation &amp; Linear Regression</footer>

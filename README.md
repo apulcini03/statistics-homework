@@ -177,6 +177,25 @@ Explore convergence of random variables and sampling means, then use conditional
 
 [Open Homework 7](https://apulcini03.github.io/statistics-homework/homework-08/)
 
+## Homework 8 — Correlation & Linear Regression
+
+Explore linear association in customizable bivariate datasets, fit ordinary least squares regressions in both directions, and distinguish uncorrelation from independence.
+
+### Features
+
+- Editable paired numeric datasets, validation and descriptive statistics
+- Pearson correlation with direction, magnitude and undefined cases
+- OLS regression of Y on X and X on Y, with coefficient derivation
+- Predictions, vertical and horizontal residuals, SSE and R²
+- Shared scatter plot comparing both fitted lines and optional residuals
+- Correlation–regression identity, geometric mean as |r| and recovery of Pearson's sign
+- Synthetic examples of positive, negative and zero linear correlation
+- Proof that independence implies uncorrelation under finite second moments
+- Nonlinear counterexample Y = X² and distinction between population and sample
+- Scientific conclusions, causal limitations and floating-point safeguards
+
+[Open Homework 8](homework-09/)
+
 ## Project Structure
 
 ```text
@@ -189,6 +208,7 @@ statistics-homework/
 ├── homework-06/    # HW 5 — Riemann, Lebesgue & Normal CDF
 ├── homework-07/    # HW 6 — Statistical Independence
 ├── homework-08/    # HW 7 — Modes of Convergence & Bayesian Inference
+├── homework-09/    # HW8 — Correlation & Linear Regression
 ├── css/            # Shared styles
 ├── js/             # Homepage scripts
 ├── index.html      # Homepage
