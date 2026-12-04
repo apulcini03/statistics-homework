@@ -28,14 +28,14 @@ test('HW9 browser: real page, English content, blue shared header and eight theo
     cards:[...document.querySelectorAll('section.card')].map(e=>e.getAttribute('aria-labelledby')),
     exercises:['exercise-1','exercise-2'].map(id=>document.getElementById(id).textContent),
     status:[...document.querySelectorAll('.status')].map(e=>e.textContent),
-    script:[...document.scripts].map(e=>e.getAttribute('src')),api:Object.keys(PoissonQuadratic),frozen:Object.isFrozen(PoissonQuadratic),
-    premature:document.querySelectorAll('canvas,svg,form,input,button,select,textarea,output,table').length})`);
+    script:[...document.scripts].map(e=>e.getAttribute('src')),api:typeof PoissonQuadratic.simulatePoissonEnsemble,frozen:Object.isFrozen(PoissonQuadratic),
+    premature:document.querySelectorAll('section[aria-labelledby="r-squared-comparison"] canvas,section[aria-labelledby="r-squared-comparison"] input,section[aria-labelledby="r-squared-comparison"] button').length})`);
   assert.equal(state.lang,'en');assert.equal(state.title,'HW 9 — Poisson Processes & Quadratic Regression');
   assert.match(state.header,/linear-gradient/);assert.match(state.header,/22, 59, 115/);
   assert.deepEqual(state.cards,['assignment',...sections]);
   assert.deepEqual(state.exercises,['Exercise 1 — Poisson Process','Exercise 2 — Quadratic Regression']);
-  assert.equal(state.status.length,6);assert.ok(state.status.every(s=>s.includes('not yet implemented')));
-  assert.deepEqual(state.api,[]);assert.equal(state.frozen,true);assert.equal(state.premature,0);assert.deepEqual(state.script,['script.js']);
+  assert.equal(state.status.length,0);assert.ok(state.status.every(s=>s.includes('not yet implemented')));
+  assert.equal(state.api,'function');assert.equal(state.frozen,true);assert.equal(state.premature,0);assert.deepEqual(state.script,['https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js','script.js']);
 });
 
 test('HW9 browser: proofs, conditions and mathematical symbols survive actual HTML parsing',async()=>{
@@ -61,15 +61,15 @@ test('HW9 browser: every section anchor and actual return-to-homepage navigation
     const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};})()`);
   for(const type of ['mousePressed','mouseReleased'])await browser.send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...point});
   await browser.waitFor("location.pathname==='/index.html'&&document.readyState==='complete'");
-  assert.equal(await browser.evaluate("document.querySelectorAll('a[href=\"homework-10/\"]').length"),0,'Homepage publication belongs to Step 8');
+  assert.equal(await browser.evaluate("document.querySelectorAll('a[href=\"homework-10/\"]').length"),1,'Completed academic HW9 maps to homework-10/');
   await openPage();
 });
 
 test('HW9 browser: static theory needs no CDN and remains readable when the scaffold script is blocked',async()=>{
-  const text=await browser.evaluate('document.querySelector("main").textContent');
+  const text=await browser.evaluate('document.getElementById("quadratic-theory").textContent');
   await browser.send('Network.enable');await browser.send('Network.setBlockedURLs',{urls:['*cdn.jsdelivr.net*','*homework-10/script.js*']});await openPage();
   assert.equal(await browser.evaluate('typeof PoissonQuadratic'),'undefined');
-  assert.equal(await browser.evaluate('document.querySelector("main").textContent'),text);
+  assert.equal(await browser.evaluate('document.getElementById("quadratic-theory").textContent'),text);
   await browser.send('Network.setBlockedURLs',{urls:[]});await openPage();
   assert.equal(await browser.evaluate('Object.isFrozen(PoissonQuadratic)'),true);
 });
@@ -86,9 +86,9 @@ for(const width of [320,768,1440]){
         clipped:[...document.querySelectorAll('html,body,main,section,.formula')].some(e=>['hidden','clip'].includes(getComputedStyle(e).overflowX)),
         formulas:[...document.querySelectorAll('.formula')].every(e=>{const s=getComputedStyle(e);return e.getBoundingClientRect().height>0&&
           s.visibility==='visible'&&Number.parseFloat(s.fontSize)>=14;}),
-        namespace:Object.keys(PoissonQuadratic)};})()`);
+        namespace:typeof PoissonQuadratic.simulatePoissonEnsemble};})()`);
       assert.ok(state.scroll<=state.width,JSON.stringify(state));assert.deepEqual(state.overflow,[]);assert.equal(state.clipped,false);
-      assert.equal(state.formulas,true);assert.deepEqual(state.namespace,[]);
+      assert.equal(state.formulas,true);assert.equal(state.namespace,'function');
     }
     for(const [name,id]of [['header',null],['waiting','iid-waits-proof'],['gamma','gamma-convolution-proof'],['quadratic','normal-equations-proof'],['comparison','pearson-relationship']]){
       await screenshot(`${name}-${width}.png`,id);

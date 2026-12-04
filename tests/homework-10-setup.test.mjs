@@ -22,7 +22,7 @@ test('HW9 setup: files, metadata, shared assets and academic directory mapping',
   assert.match(html,/<meta charset="UTF-8">/);assert.match(html,/name="viewport" content="width=device-width, initial-scale=1.0"/);
   assert.match(html,/<title>HW 9 — Poisson Processes &amp; Quadratic Regression<\/title>/);
   assert.match(html,/href="\.\.\/css\/style.css"/);assert.match(html,/src="script.js" defer/);
-  assert.match(strip(html),/Step 1 of 8/);assert.match(strip(html),/Back to homepage/);
+  assert.match(strip(html),/Step 8 of 8/);assert.match(strip(html),/Back to homepage/);
 });
 
 test('HW9 structure: both assignments and eight distinct ordered cards with local navigation',()=>{
@@ -182,20 +182,31 @@ test('HW9 theoretical counterexample: independently checkable sums and polynomia
     /SSE_quadratic = 0/,/R²_quadratic = 1/,/Corr\(Y, ŷ\) = 1/])assert.match(text,pattern);
 });
 
-test('HW9 pending work: empirical sections clearly marked without fake live results',()=>{
-  for(const id of ['poisson-simulation','interarrival-distribution','arrival-distribution','quadratic-experiment','r-squared-comparison','conclusions']){
-    assert.match(card(id),/not yet implemented/);
-  }
-  assert.doesNotMatch(card('poisson-theory')+card('quadratic-theory'),/not yet implemented/);
-  assert.equal([...html.matchAll(/class="status"/g)].length,6);
-  assert.doesNotMatch(html,/<(?:canvas|svg|input|button|select|textarea|form|output|table)\b|\son\w+\s*=/i);
-  assert.deepEqual([...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]),['script.js']);
+test('HW9 completed scientific content: conclusions are present, comparative tables await genuine measurements and no extra graphs are introduced',()=>{
+  assert.doesNotMatch(card('conclusions'),/not yet implemented/);
+  assert.equal([...html.matchAll(/class="status"/g)].length,0);
+  for(const id of ['conclusions-poisson','conclusions-regression','conclusions-limitations'])assert.ok(element(id).length>100);
+  assert.match(element('scientific-feedback'),/only on request/);
+  for(const id of ['scientific-count-body','scientific-wait-body','scientific-arrival-body','scientific-regression-body'])assert.equal(element(id),'');
+  assert.doesNotMatch(html,/\son\w+\s*=/i);
+  assert.equal([...html.matchAll(/<canvas\b/g)].length,6);
+  assert.deepEqual([...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]),['https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js','script.js']);
 });
 
-test('HW9 namespace: frozen empty scaffold, no algorithms, observations, random generation or statistics',()=>{
+test('HW9 namespace: immutable experiment API without premature inference',()=>{
   const api=vm.runInNewContext(source+'\nPoissonQuadratic');
-  assert.ok(Object.isFrozen(api));assert.deepEqual(Object.keys(api),[]);
-  const code=source.replace(/\/\/[^\n]*/g,'').trim();
-  assert.match(code,/^'use strict';\s*const PoissonQuadratic = Object\.freeze\(\{\}\);$/);
-  assert.doesNotMatch(source,/Math\.|Chart|function\s*\(|=>|document\.|fetch\(|setTimeout/);
+  assert.ok(Object.isFrozen(api));assert.equal(api.lastResult,null);
+  assert.deepEqual(Object.keys(api),['limits','defaults','validateParameters','createSeededRandom','sampleExponential',
+    'simulatePoissonPath','simulatePoissonEnsemble','countArrivalsAt','summarizePoissonCounts','buildCountingPoints',
+    'runSimulation','runSimulationAsync','resetSimulation','lastResult',
+    'interarrivalLimits','interarrivalDefaults','validateInterarrivalParameters','exponentialPDF','exponentialCDF','exponentialSurvival','exponentialMoments',
+    'simulateInterarrivalSample','summarizeInterarrivalSample','buildEmpiricalCDF','buildDensityHistogram','computeExponentialCDFDistance',
+    'runInterarrivalExperiment','runInterarrivalExperimentAsync','resetInterarrivalExperiment','lastInterarrivalResult',
+    'arrivalLimits','arrivalDefaults','validateArrivalParameters','erlangPDF','erlangCDF','erlangSurvival','erlangMoments',
+    'simulateFixedArrivalPath','simulateArrivalTimeSample','summarizeArrivalTimeSample','computeErlangCDFDistance',
+    'runArrivalExperiment','runArrivalExperimentAsync','resetArrivalExperiment','lastArrivalResult',
+    'quadraticLimits','quadraticDefaultDataset','quadraticExamples','validateQuadraticDataset','parseQuadraticDataset',
+    'computeQuadraticRegression','predictQuadratic','buildQuadraticCurve','applyQuadraticDataset','loadQuadraticExample',
+    'resetQuadraticDataset','lastQuadraticResult','computeLinearRegression','computePearsonCorrelation','predictLinear','compareRegressionModels','scientificComparisonPlan','computeScientificComparisons','runScientificComparisonsAsync','cancelScientificComparisons','resetScientificComparisons','lastScientificComparisons']);
+  assert.doesNotMatch(source,/Math\.random|computeRegressionXOnY|sampleGamma|gammaDensity/);
 });

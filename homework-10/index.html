@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HW 9 — Poisson Processes &amp; Quadratic Regression</title>
   <link rel="stylesheet" href="../css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
   <script src="script.js" defer></script>
   <style>
     header, main { overflow-wrap: anywhere; }
@@ -13,20 +14,97 @@
     nav ol { padding-left: 20px; }
     .status { max-width: 100%; }
     h4 { margin-bottom: 8px; }
+    .poisson-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+    .poisson-controls > div { min-width: 0; }
+    .poisson-controls input { max-width: 100%; }
+    .poisson-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+    .poisson-actions button { max-width: 100%; white-space: normal; }
+    .poisson-statistics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+    .poisson-statistics > div { min-width: 0; padding: 12px; background: #edf2f7; border-radius: 6px; }
+    .poisson-statistics dt { font-weight: bold; }
+    .poisson-statistics dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .poisson-chart { position: relative; width: 100%; min-width: 0; height: 360px; }
+    .poisson-chart canvas { max-width: 100%; }
+    #poisson-event-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    #poisson-event-table th, #poisson-event-table td { text-align: left; padding: 8px; border: 1px solid #cbd5e1; }
+    #poisson-event-table th { background: #edf2f7; }
+    #poisson-event-table caption { text-align: left; font-weight: bold; }
+    #poisson-feedback, #poisson-chart-warning { font-weight: bold; }
+    .interarrival-chart { position: relative; width: 100%; min-width: 0; height: 360px; margin-top: 16px; }
+    .interarrival-chart canvas { max-width: 100%; }
+    #interarrival-feedback, #interarrival-density-warning, #interarrival-cdf-warning { font-weight: bold; }
+    #arrival-feedback, #arrival-density-warning, #arrival-cdf-warning { font-weight: bold; }
+    #quadratic-input { display: block; width: 100%; min-width: 0; min-height: 180px; padding: 12px; margin: 12px 0; font: inherit; border: 1px solid #cbd5e1; border-radius: 6px; resize: vertical; }
+    #quadratic-example { display: block; width: 100%; min-width: 0; padding: 12px; margin: 12px 0; font: inherit; background: white; border: 1px solid #cbd5e1; border-radius: 6px; }
+    #quadratic-load-example { max-width: 100%; white-space: normal; }
+    #quadratic-feedback, #quadratic-chart-warning, #quadratic-equation { font-weight: bold; }
+    #quadratic-residual-control { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0; }
+    #quadratic-residuals { flex: 0 0 auto; margin-top: 6px; }
+    #quadratic-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    #quadratic-table th, #quadratic-table td { text-align: left; padding: 8px; border: 1px solid #cbd5e1; }
+    #quadratic-table th { background: #edf2f7; }
+    #quadratic-table caption { text-align: left; font-weight: bold; }
+    #comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    #comparison-table th, #comparison-table td { text-align: left; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px; }
+    #comparison-table th { background: #edf2f7; }
+    #comparison-table caption { text-align: left; font-weight: bold; }
+    #comparison-checks { padding-left: 20px; }
+    @media (max-width: 600px) {
+      #comparison-table, #comparison-table caption, #comparison-body { display: block; width: 100%; }
+      #comparison-table thead { display: none; }
+      #comparison-body tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid #cbd5e1; margin: 12px 0; }
+      #comparison-body th, #comparison-body td { display: block; min-width: 0; border: 0; }
+      #comparison-body td::before { content: attr(data-label); display: block; font-weight: bold; }
+    }
+    .scientific-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0; }
+    .scientific-table caption { text-align: left; font-weight: bold; }
+    .scientific-table th, .scientific-table td { text-align: left; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px; font-variant-numeric: tabular-nums; }
+    .scientific-table th { background: #edf2f7; }
+    #scientific-feedback, #scientific-active { font-weight: bold; }
+    @media (min-width: 901px) {
+      #scientific-regression-table { font-size: 14px; }
+      #scientific-regression-table th:first-child { width: 16%; }
+      #scientific-regression-table th:last-child { width: 24%; }
+    }
+    @media (max-width: 900px) {
+      .scientific-table, .scientific-table caption, .scientific-table tbody { display: block; width: 100%; }
+      .scientific-table thead { display: none; }
+      .scientific-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #cbd5e1; margin: 12px 0; }
+      .scientific-table td { display: block; min-width: 0; border: 0; }
+      .scientific-table td:first-child { grid-column: 1 / -1; }
+      .scientific-table td::before { content: attr(data-label); display: block; font-weight: bold; }
+    }
+    @media (max-width: 400px) { .scientific-table tbody tr { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 900px) {
+      #quadratic-table, #quadratic-table caption, #quadratic-body { display: block; width: 100%; }
+      #quadratic-table thead { display: none; }
+      #quadratic-body tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #cbd5e1; margin: 12px 0; }
+      #quadratic-body td { display: block; min-width: 0; border: 0; }
+      #quadratic-body td:first-child { grid-column: 1 / -1; }
+      #quadratic-body td::before { content: attr(data-label); display: block; font-weight: bold; }
+    }
+    @media (max-width: 400px) { #quadratic-body tr { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 600px) {
+      #poisson-event-table, #poisson-event-table caption, #poisson-events-body { display: block; width: 100%; }
+      #poisson-event-table thead { display: none; }
+      #poisson-events-body tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid #cbd5e1; margin: 12px 0; }
+      #poisson-events-body td { display: block; min-width: 0; border: 0; }
+      #poisson-events-body td::before { content: attr(data-label); display: block; font-weight: bold; }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>HW 9 — Poisson Processes &amp; Quadratic Regression</h1>
     <p>Statistics for Cybersecurity</p>
-    <p>Step 1 of 8 — Project Structure &amp; Theoretical Background</p>
+    <p>Step 8 of 8 — Completed</p>
   </header>
   <main>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
 
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
-      <p>Study a homogeneous Poisson process and its waiting-time laws, then extend ordinary least squares from a line to a parabola. This page currently presents theory only; empirical results and interactive experiments will be added in later steps.</p>
+      <p>Study a homogeneous Poisson process and its waiting-time laws, then extend ordinary least squares from a line to a parabola. The three Poisson experiments and the quadratic dataset editor are available below. The same active dataset also drives the linear-versus-quadratic comparison. Fixed-seed experimental summaries and scientific conclusions complete both exercises below.</p>
       <h3>Exercise 1</h3>
       <blockquote>Simulate a Poisson process with rate λ. Determine the empirical distributions of the arrival times and interarrival times, compare them with the corresponding theoretical distributions, and prove the theoretical results.</blockquote>
       <h3>Exercise 2</h3>
@@ -63,12 +141,77 @@
 
       <section class="card" aria-labelledby="poisson-simulation">
         <h3 id="poisson-simulation">2. Poisson Process Simulation</h3>
-        <p class="status">Simulation: not yet implemented (Steps 2–4).</p>
+        <p>Generate synthetic counting paths on [0,H] from exponential interarrival times. The initial result uses rate 2, horizon 10, 100 paths and seed 42. Inputs are applied only by Run Simulation; Reset restores these parameters and their original seeded results.</p>
+        <p class="formula">W = −log1p(−U)/λ; Tₖ = Σ[i=1,…,k] Wᵢ; N(t) = number of Tₖ ≤ t</p>
+        <form id="poisson-form" novalidate>
+          <div class="poisson-controls">
+            <div><label for="poisson-rate">Rate λ</label><input id="poisson-rate" type="number" min="0.000001" max="1000000" step="any" required aria-describedby="poisson-limits"></div>
+            <div><label for="poisson-horizon">Time horizon</label><input id="poisson-horizon" type="number" min="0.000001" max="1000000" step="any" required aria-describedby="poisson-limits"></div>
+            <div><label for="poisson-pathCount">Number of paths</label><input id="poisson-pathCount" type="number" min="1" max="5000" step="1" required aria-describedby="poisson-limits"></div>
+            <div><label for="poisson-seed">Random seed</label><input id="poisson-seed" type="number" min="0" max="4294967295" step="1" required aria-describedby="poisson-randomness"></div>
+          </div>
+          <p id="poisson-limits">Rate and horizon must each be between 0.000001 and 1000000. Use 1–5000 paths and an integer seed from 0 to 4294967295. Expected total events λ × H × paths must not exceed 100000. Hard limits are 200000 completed events and 300000 random draws across the entire ensemble. A failed limit or numerical check rejects the whole attempt and preserves the previous valid simulation. No trajectories are silently truncated.</p>
+          <div class="poisson-actions"><button id="poisson-run" type="submit">Run Simulation</button><button id="poisson-reset" type="button">Reset</button></div>
+        </form>
+        <p id="poisson-feedback" role="status" aria-live="polite"></p>
+        <p id="poisson-active"></p>
+        <noscript>JavaScript is required for the simulator. The theory remains readable without it.</noscript>
+        <p id="poisson-randomness">The counter-based 32-bit seeded PRNG is deterministic and is not cryptographically secure. Each path consumes its own disjoint block of 524288 counters; draw limits prevent block overlap. These streams approximate independent uniform draws, rather than proving mathematical independence. The uniform grid has finite resolution and limits extreme tails. Exact U = 0 is redrawn up to 16 times; invalid endpoints, nonpositive gaps, overflow, underflow, subnormal gaps and nonadvancing arrival times cause explicit errors, never fabricated times.</p>
+        <h4>Counts at the horizon</h4>
+        <p>The mean and sample variance below use every path, including those with no arrivals. Sample variance uses denominator n − 1 and is Undefined for a single path. Differences from λH are experimental fluctuations, not forced equalities or goodness-of-fit tests.</p>
+        <dl class="poisson-statistics" id="poisson-statistics" aria-live="polite">
+          <div><dt>Number of paths</dt><dd id="poisson-stat-pathCount"></dd></div>
+          <div><dt>Total observed events</dt><dd id="poisson-stat-totalEvents"></dd></div>
+          <div><dt>Empirical mean N(H)</dt><dd id="poisson-stat-empiricalMean"></dd></div>
+          <div><dt>Sample variance N(H), denominator n − 1</dt><dd id="poisson-stat-empiricalVariance"></dd></div>
+          <div><dt>Theoretical mean λH</dt><dd id="poisson-stat-theoreticalMean"></dd></div>
+          <div><dt>Theoretical variance λH</dt><dd id="poisson-stat-theoreticalVariance"></dd></div>
+          <div><dt>Mean difference: empirical − theoretical</dt><dd id="poisson-stat-meanDifference"></dd></div>
+          <div><dt>Variance difference: empirical − theoretical</dt><dd id="poisson-stat-varianceDifference"></dd></div>
+        </dl>
+        <h4>Counting paths N(t)</h4>
+        <p>Paths start at N(0) = 0 and are integer-valued, nondecreasing and right-continuous. A jump occurs at each recorded arrival; values stay constant between arrivals. No diagonal interpolation is used. A final plotting point at H extends the last level and is not an extra event.</p>
+        <p id="poisson-chart-note"></p><p id="poisson-chart-warning" role="status"></p>
+        <div class="poisson-chart"><canvas id="poisson-count-chart" role="img" aria-label="Poisson counting paths: time horizontally and event count vertically" aria-describedby="poisson-chart-note poisson-chart-warning">Counts and the first path's arrival times are available in the summary and event table.</canvas></div>
+        <h4>Path 1 — completed events</h4>
+        <p id="poisson-table-note"></p>
+        <table id="poisson-event-table" aria-describedby="poisson-table-note"><caption>Generated interarrival and arrival times for Path 1</caption>
+          <thead><tr><th scope="col">Arrival</th><th scope="col">Completed interarrival time</th><th scope="col">Arrival time</th><th scope="col">N(t) after arrival</th></tr></thead>
+          <tbody id="poisson-events-body"></tbody>
+        </table>
+        <p id="poisson-censoring"></p>
+        <p>Completed gaps and arrival times are stored separately per path in PoissonQuadratic.lastResult.paths. The crossing gap and next event, when generated beyond H, appear only in censoring metadata. They are excluded from completed observations and N(H). A path ending exactly at H has zero final censoring exposure and no extra sampled gap. Only horizon mode is implemented; a later fixed-arrival-count mode will provide uncensored samples for distribution analysis.</p>
         <h4>Sampling plan for the future experiments</h4>
         <p>Unconditionally, all interarrival times have the same Exponential(λ) law. Arrival times Tₖ have different Gamma laws for different k. To estimate the distribution of a fixed Tₖ, collect the k-th arrival from many independent trajectories.</p>
         <p>Do not pool T₁, T₂, T₃, … into one histogram and compare it with a single Gamma distribution: that pool mixes different arrival orders. Keep the chosen k fixed across trajectories.</p>
         <p>A finite observation horizon H creates right censoring if the k-th arrival has not occurred by H. Silently dropping those trajectories estimates a conditional distribution given Tₖ ≤ H, not the unconditional law. Likewise, the final unfinished waiting time is censored, and retaining only gaps completed before H can bias an exponential comparison. Later experiments must disclose and handle censoring, or generate a fixed number of complete arrivals per trajectory without horizon-based exclusion.</p>
-        <p>No trajectories, empirical summaries or charts have been generated in this step.</p>
+        <p>This horizon-based simulator displays counting paths and count summaries. The separate uncensored interarrival experiment is below; the independent fixed-order arrival experiment follows in section 4.</p>
+        <div id="scientific-experiments">
+          <h4>Poisson — Experimental Comparisons</h4>
+          <p id="scientific-method">These fixed, reproducible comparisons reuse the existing simulation APIs and their non-cryptographic seeded streams. Seed=42 throughout. Count experiments use H=10 and 1000 trajectories per rate. Waiting-time samples have a fixed number M of complete intervals; arrival samples use 5000 independent trajectory streams, each continued to exactly k arrivals without a time horizon. Horizon-censored waits from the counting experiment are never used as complete distribution samples.</p>
+          <p>The same seed deliberately couples rows across rates, sample sizes and k; the 500-observation waiting sample is a prefix of its 5000-observation counterpart. Comparisons across settings are not independent replications. Distinct trajectories within an arrival/count experiment use separate pseudorandom stream blocks, approximating the model's independence assumption.</p>
+          <div class="poisson-actions"><button id="scientific-run" type="button">Run Comparative Experiments</button><button id="scientific-cancel" type="button" disabled>Cancel Comparisons</button><button id="scientific-reset" type="button">Reset Comparisons</button></div>
+          <p id="scientific-feedback" role="status" aria-live="polite">No comparative run yet. Results are generated only on request.</p>
+          <p id="scientific-active">No completed comparative results.</p>
+          <p>All rows and the regression case table in section 8 are committed together after a successful run. Cancel or an error preserves the previous completed run. Reset clears only these comparison tables. The four interactive experiments retain their own parameters, results and charts. There is no heavy comparative run at page load.</p>
+          <p>Empirical variances use the sample denominator n−1 (or M−1). D is a descriptive ECDF–CDF distance, not a p-value. Numbers display up to eight significant digits; calculations retain their full floating-point values.</p>
+          <h5>Rate and count variation</h5>
+          <table class="scientific-table" id="scientific-count-table"><caption>N(10): 1000 trajectories per rate, seed 42</caption>
+            <thead><tr><th scope="col">Rate λ</th><th scope="col">Theoretical mean</th><th scope="col">Theoretical variance</th><th scope="col">Empirical mean</th><th scope="col">Empirical variance</th><th scope="col">Mean difference</th><th scope="col">Variance difference</th></tr></thead><tbody id="scientific-count-body"></tbody>
+          </table>
+          <p id="scientific-count-interpretation">Theory: increasing λ raises E[N(H)]=Var(N(H))=λH. At H=10, rates 0.5, 1, 2 and 4 give theoretical means and variances 5, 10, 20 and 40. Empirical estimates need not equal these values.</p>
+          <h5>Rate and waiting-sample size</h5>
+          <table class="scientific-table" id="scientific-wait-table"><caption>Complete exponential interarrival samples, seed 42</caption>
+            <thead><tr><th scope="col">Rate λ</th><th scope="col">M</th><th scope="col">Empirical mean</th><th scope="col">Theoretical mean</th><th scope="col">Empirical variance</th><th scope="col">Theoretical variance</th><th scope="col">D</th></tr></thead><tbody id="scientific-wait-body"></tbody>
+          </table>
+          <p id="scientific-wait-interpretation">E[W]=1/λ and Var(W)=1/λ²: doubling the rate halves the mean waiting time and quarters its variance. Larger samples tend to improve distributional approximation, but a decrease in D is not guaranteed for every sample or seed.</p>
+          <h5>Fixed-order arrival variation</h5>
+          <table class="scientific-table" id="scientific-arrival-table"><caption>Gamma/Erlang(k, rate=2): 5000 trajectories per k, seed 42</caption>
+            <thead><tr><th scope="col">Arrival index k</th><th scope="col">Theoretical mean</th><th scope="col">Empirical mean</th><th scope="col">Theoretical variance</th><th scope="col">Empirical variance</th><th scope="col">D</th><th scope="col">Theoretical CV</th></tr></thead><tbody id="scientific-arrival-body"></tbody>
+          </table>
+          <p id="scientific-arrival-interpretation">E[Tₖ]=k/λ and Var(Tₖ)=k/λ² increase linearly with k. SD(Tₖ)=√k/λ increases, while relative variation CV=1/√k decreases. Smaller relative variation does not mean smaller absolute variance. k=1 is the exponential case.</p>
+          <noscript>JavaScript is required to generate comparative measurements. The theoretical references and conclusions remain readable.</noscript>
+        </div>
       </section>
 
       <section class="card" aria-labelledby="interarrival-distribution">
@@ -98,7 +241,56 @@
           <p>Integrating the survival function gives E[W] = ∫₀^∞ exp(−λt) dt = 1/λ. Integration by parts gives E[W²] = 2∫₀^∞ t exp(−λt) dt = 2/λ². Subtracting E[W]² yields:</p>
           <p class="formula" id="waiting-moments">E[W] = 1/λ; Var(W) = 1/λ²</p>
         </div>
-        <p class="status">Empirical interarrival comparison: not yet implemented (Steps 2–4).</p>
+        <h4>Uncensored interarrival experiment</h4>
+        <p>Generate M complete exponential intervals, with M fixed before sampling. This experiment uses a fresh seeded PRNG and does not select gaps completed before a horizon H. It is separate from the counting paths above: changing or resetting either experiment preserves the other's results.</p>
+        <p class="formula">f(w) = λ exp(−λw); F(w) = −expm1(−λw); S(w) = exp(−λw), for w ≥ 0</p>
+        <p>For w &lt; 0, f(w) = F(w) = 0 and S(w) = 1. Theoretical mean and standard deviation equal 1/λ; variance equals 1/λ². Rate λ is not the scale 1/λ.</p>
+        <form id="interarrival-form" novalidate>
+          <div class="poisson-controls">
+            <div><label for="interarrival-rate">Rate λ</label><input id="interarrival-rate" type="number" min="0.000001" max="1000000" step="any" required aria-describedby="interarrival-limits"></div>
+            <div><label for="interarrival-sampleSize">Sample size</label><input id="interarrival-sampleSize" type="number" min="1" max="50000" step="1" required aria-describedby="interarrival-limits"></div>
+            <div><label for="interarrival-seed">Random seed</label><input id="interarrival-seed" type="number" min="0" max="4294967295" step="1" required aria-describedby="interarrival-limits"></div>
+            <div><label for="interarrival-binCount">Number of histogram bins</label><input id="interarrival-binCount" type="number" min="1" max="200" step="1" required aria-describedby="interarrival-limits"></div>
+          </div>
+          <p id="interarrival-limits">Use rate 0.000001–1000000, 1–50000 complete intervals, an integer seed from 0 to 4294967295 and 1–200 bins. The seeded 32-bit PRNG and positive exponential sampler are reused without changing the path simulator. Extremely small theoretical tail probabilities may round to zero, or CDF values to one, at floating-point limits. Unrepresentable sample statistics or bin widths cause a clear error and preserve the previous sample.</p>
+          <div class="poisson-actions"><button id="interarrival-generate" type="submit">Generate Sample</button><button id="interarrival-reset" type="button">Reset</button></div>
+        </form>
+        <p id="interarrival-feedback" role="status" aria-live="polite"></p>
+        <p id="interarrival-active"></p>
+        <noscript>JavaScript is required for interarrival sampling and empirical comparisons.</noscript>
+        <h4>Empirical and theoretical moments</h4>
+        <p>Empirical variance uses denominator M − 1. For M = 1, sample variance and standard deviation are Undefined. Relative errors are signed ratios (empirical − theoretical)/theoretical. All generated values are used without display rounding in calculations.</p>
+        <dl class="poisson-statistics" id="interarrival-statistics" aria-live="polite">
+          <div><dt>Complete intervals (M)</dt><dd id="interarrival-stat-size"></dd></div>
+          <div><dt>Empirical mean</dt><dd id="interarrival-stat-mean"></dd></div>
+          <div><dt>Sample variance, denominator M − 1</dt><dd id="interarrival-stat-variance"></dd></div>
+          <div><dt>Sample standard deviation</dt><dd id="interarrival-stat-standardDeviation"></dd></div>
+          <div><dt>Minimum</dt><dd id="interarrival-stat-minimum"></dd></div>
+          <div><dt>Maximum</dt><dd id="interarrival-stat-maximum"></dd></div>
+          <div><dt>Theoretical mean 1/λ</dt><dd id="interarrival-stat-theoreticalMean"></dd></div>
+          <div><dt>Theoretical variance 1/λ²</dt><dd id="interarrival-stat-theoreticalVariance"></dd></div>
+          <div><dt>Theoretical standard deviation 1/λ</dt><dd id="interarrival-stat-theoreticalStandardDeviation"></dd></div>
+          <div><dt>Relative mean error</dt><dd id="interarrival-stat-relativeMeanError"></dd></div>
+          <div><dt>Relative variance error</dt><dd id="interarrival-stat-relativeVarianceError"></dd></div>
+          <div><dt>Empirical histogram area</dt><dd id="interarrival-stat-histogramArea"></dd></div>
+          <div><dt>Theoretical survival beyond plot</dt><dd id="interarrival-stat-theoreticalTail"></dd></div>
+        </dl>
+        <h4>Density histogram and exponential PDF</h4>
+        <p>Equal-width bins cover [0, maximum observed value]. Each height is count/(M × bin width), so total empirical area is one within floating-point rounding. Bins are left-closed and right-open, except the final bin includes the maximum. No observed tail is excluded or renormalized. The theoretical curve is drawn on the same real-time axis.</p>
+        <p id="interarrival-range"></p><p id="interarrival-density-warning" role="status"></p>
+        <div class="interarrival-chart"><canvas id="interarrival-density-chart" role="img" aria-label="Interarrival density histogram with exponential PDF" aria-describedby="interarrival-range interarrival-density-warning">Empirical and theoretical moments, histogram area and theoretical tail are provided numerically above.</canvas></div>
+        <h4>Empirical and theoretical CDFs</h4>
+        <p>The sorted ECDF is right-continuous. Repeated values produce one jump containing their entire observed mass. All distinct values are plotted, without thinning. The theoretical CDF uses the same horizontal scale.</p>
+        <p class="formula">D = sup_w |F_empirical(w) − F_theoretical(w)|</p>
+        <p>At each unique sample value w, the calculation compares F(w) with both the left limit and the right-continuous ECDF value. D is the larger of D+ = max(F_empirical(w) − F(w)) and D− = max(F(w) − F_empirical(w−)). This is a descriptive CDF distance; no p-value or inferential KS test is computed.</p>
+        <dl class="poisson-statistics" id="interarrival-distance" aria-live="polite">
+          <div><dt>Descriptive distance D</dt><dd id="interarrival-stat-D"></dd></div>
+          <div><dt>D+ (right side)</dt><dd id="interarrival-stat-dPlus"></dd></div>
+          <div><dt>D− (left side)</dt><dd id="interarrival-stat-dMinus"></dd></div>
+        </dl>
+        <p id="interarrival-cdf-warning" role="status"></p>
+        <div class="interarrival-chart"><canvas id="interarrival-cdf-chart" role="img" aria-label="Right-continuous empirical CDF and exponential CDF" aria-describedby="interarrival-distance interarrival-cdf-warning">The descriptive CDF distance and its left- and right-side components are provided numerically above.</canvas></div>
+        <p id="interarrival-interpretation"></p>
       </section>
 
       <section class="card" aria-labelledby="arrival-distribution">
@@ -126,7 +318,59 @@
         </div>
         <p>Means add across the k gaps, and variances add because the gaps are independent:</p>
         <p class="formula" id="arrival-moments">E[Tₖ] = k/λ; Var(Tₖ) = k/λ²</p>
-        <p class="status">Empirical fixed-order arrival comparison: not yet implemented (Steps 2–4).</p>
+        <h4>Fixed-order arrival experiment</h4>
+        <p>Fix k before sampling. Each independent-stream trajectory generates exactly k complete exponential gaps and contributes only its k-th arrival T_k. No horizon H is used, no long arrival is discarded, and earlier arrival orders are not pooled. These controls and results are independent of the two experiments above.</p>
+        <form id="arrival-form" novalidate>
+          <div class="poisson-controls">
+            <div><label for="arrival-rate">Rate λ</label><input id="arrival-rate" type="number" min="0.000001" max="1000000" step="any" required aria-describedby="arrival-limits"></div>
+            <div><label for="arrival-arrivalIndex">Arrival index k</label><input id="arrival-arrivalIndex" type="number" min="1" max="30" step="1" required aria-describedby="arrival-limits"></div>
+            <div><label for="arrival-sampleSize">Number of trajectories</label><input id="arrival-sampleSize" type="number" min="1" max="5000" step="1" required aria-describedby="arrival-limits"></div>
+            <div><label for="arrival-seed">Random seed</label><input id="arrival-seed" type="number" min="0" max="4294967295" step="1" required aria-describedby="arrival-limits"></div>
+            <div><label for="arrival-binCount">Number of histogram bins</label><input id="arrival-binCount" type="number" min="1" max="200" step="1" required aria-describedby="arrival-limits"></div>
+          </div>
+          <p id="arrival-limits">Use rate 0.000001–1000000, index k = 1–30, 1–5000 trajectories, integer seed 0–4294967295 and 1–200 bins. Trajectories × k must not exceed 100000 gaps; a separate 300000-draw cap also applies. Each replica uses a disjoint PRNG counter block. Long generation yields to the browser. Errors, edits or reset cancel pending work without publishing partial results.</p>
+          <div class="poisson-actions"><button id="arrival-generate" type="submit">Generate Arrival Times</button><button id="arrival-reset" type="button">Reset</button></div>
+        </form>
+        <p id="arrival-feedback" role="status" aria-live="polite"></p><p id="arrival-active"></p>
+        <noscript>JavaScript is required for fixed-order arrival sampling and empirical comparisons.</noscript>
+        <h4>Arrival-time moments and sample diagnostics</h4>
+        <p>Sample variance uses M − 1. With one trajectory, the sample mean is defined but sample variance and standard deviation are Undefined. Relative errors are signed ratios (empirical − theoretical)/theoretical. All calculations retain unrounded values.</p>
+        <p class="formula">Mean = k/λ; Variance = k/λ²; Standard deviation = √k/λ; CV = 1/√k</p>
+        <dl class="poisson-statistics" id="arrival-statistics" aria-live="polite">
+          <div><dt>Completed trajectories (M)</dt><dd id="arrival-stat-size"></dd></div>
+          <div><dt>Empirical mean T_k</dt><dd id="arrival-stat-mean"></dd></div>
+          <div><dt>Sample variance, denominator M − 1</dt><dd id="arrival-stat-variance"></dd></div>
+          <div><dt>Sample standard deviation</dt><dd id="arrival-stat-standardDeviation"></dd></div>
+          <div><dt>Minimum</dt><dd id="arrival-stat-minimum"></dd></div>
+          <div><dt>Maximum</dt><dd id="arrival-stat-maximum"></dd></div>
+          <div><dt>Theoretical mean k/λ</dt><dd id="arrival-stat-theoreticalMean"></dd></div>
+          <div><dt>Theoretical variance k/λ²</dt><dd id="arrival-stat-theoreticalVariance"></dd></div>
+          <div><dt>Theoretical standard deviation √k/λ</dt><dd id="arrival-stat-theoreticalStandardDeviation"></dd></div>
+          <div><dt>Theoretical coefficient of variation</dt><dd id="arrival-stat-coefficientOfVariation"></dd></div>
+          <div><dt>Relative mean error</dt><dd id="arrival-stat-relativeMeanError"></dd></div>
+          <div><dt>Relative variance error</dt><dd id="arrival-stat-relativeVarianceError"></dd></div>
+          <div><dt>Empirical histogram area</dt><dd id="arrival-stat-histogramArea"></dd></div>
+          <div><dt>Theoretical survival beyond plot</dt><dd id="arrival-stat-theoreticalTail"></dd></div>
+        </dl>
+        <p id="arrival-diagnostics"></p>
+        <h4>Arrival density histogram and Erlang PDF</h4>
+        <p>The existing density-histogram algorithm uses every T_k observation. Bin heights are count/(M × bin width). The full observed range is displayed, and no theoretical curve is renormalized to that range.</p>
+        <p id="arrival-range"></p><p id="arrival-density-warning" role="status"></p>
+        <div class="interarrival-chart"><canvas id="arrival-density-chart" role="img" aria-label="Fixed-order arrival density histogram and Erlang PDF" aria-describedby="arrival-range arrival-density-warning">Empirical moments, theoretical moments and histogram area are provided numerically above.</canvas></div>
+        <h4>Arrival ECDF and Erlang CDF</h4>
+        <p>The same right-continuous ECDF algorithm handles repeated values without thinning. The descriptive distance D compares the theoretical CDF with both sides of every jump; it is not a p-value or an inferential KS test.</p>
+        <dl class="poisson-statistics" id="arrival-distance" aria-live="polite">
+          <div><dt>Descriptive distance D</dt><dd id="arrival-stat-D"></dd></div>
+          <div><dt>D+ (right side)</dt><dd id="arrival-stat-dPlus"></dd></div>
+          <div><dt>D− (left side)</dt><dd id="arrival-stat-dMinus"></dd></div>
+        </dl>
+        <p id="arrival-cdf-warning" role="status"></p>
+        <div class="interarrival-chart"><canvas id="arrival-cdf-chart" role="img" aria-label="Fixed-order arrival empirical CDF and Erlang CDF" aria-describedby="arrival-distance arrival-cdf-warning">The descriptive CDF distance and its components are provided numerically above.</canvas></div>
+        <p id="arrival-interpretation"></p>
+        <details id="arrival-numerics"><summary>Numerical evaluation and limits</summary>
+          <p>The Erlang density uses logarithms and sums of log factors, without constructing large factorials. The CDF uses a positive lower-tail series when λt &lt; k + 1 and a reverse, rescaled finite Poisson sum otherwise. The series stops when a geometric bound on the remaining terms is at most 4 × machine epsilon times the accumulated sum. The complementary probability uses expm1 to avoid cancellation. Invalid probabilities cause an error; no arbitrary probability clipping is applied.</p>
+          <p>The pure theoretical API accepts integer shapes 1–1000; this experiment limits k to 30. Extremely small theoretical tails may round to zero, or complements to one, at floating-point range limits. Unrepresentable sample moments, overflowing or nonadvancing arrival sums, and unsupported subnormal sample results are rejected while preserving the previous valid sample. The PRNG has the same finite resolution and noncryptographic limitations as the earlier experiments.</p>
+        </details>
       </section>
     </section>
 
@@ -164,12 +408,85 @@
 
       <section class="card" aria-labelledby="quadratic-experiment">
         <h3 id="quadratic-experiment">6. Quadratic Regression — Interactive Experiment</h3>
-        <p class="status">Dataset editor, numerical fitting and plots: not yet implemented (Steps 5–6).</p>
-        <p>This section will allow paired data to be fitted with a parabola and a line, with predictions, residuals and comparison metrics. No coefficients have been calculated for an active dataset in this step.</p>
+        <p>Edit paired numeric data and fit a quadratic OLS model with an intercept. The default Synthetic illustrative data follow Y = X² exactly; a second synthetic example contains nonzero residuals. Coefficients are calculated from the active observations, not predefined.</p>
+        <form id="quadratic-form" novalidate>
+          <label for="quadratic-input">Paired observations (X,Y)</label>
+          <p id="quadratic-input-help">Enter one numeric pair per line. The optional header must be exactly lowercase x,y on the first nonempty line; outer field spaces and blank lines are allowed. Signed integers, decimals and scientific notation are supported. Duplicate or reordered headers, quoted fields and internal separators are rejected; this is not a full CSV parser.</p>
+          <p id="quadratic-limits">Provide 3–5000 observations with at least three distinct X values, and at most 1000000 text characters. Coordinates must be finite normal numbers or zero with magnitude at most 9007199254740991. Significant decimal digits must survive conversion back to text; use explicitly rounded values when necessary. Overflow, underflow, unsupported subnormal values and unreliable fits are rejected without replacing the previous valid dataset.</p>
+          <textarea id="quadratic-input" aria-describedby="quadratic-input-help quadratic-limits quadratic-feedback" spellcheck="false"></textarea>
+          <div class="poisson-actions"><button id="quadratic-apply" type="submit">Apply Dataset</button><button id="quadratic-reset" type="button">Reset Dataset</button></div>
+        </form>
+        <label for="quadratic-example">Synthetic quadratic example</label>
+        <select id="quadratic-example"><option value="">Choose an example</option><option value="exact">Exact parabola — Y = X²</option><option value="noisy">Imperfect quadratic data — nonzero residuals</option><option value="linearPositive">Perfect positive line — Y = 2X + 1</option><option value="linearNegative">Perfect negative line — Y = −3X + 5</option><option value="constantResponse">Constant response — Y = 5</option><option value="constantFit">Varying Y — constant OLS predictions</option></select>
+        <button id="quadratic-load-example" type="button">Load Synthetic Example</button>
+        <p id="quadratic-feedback" role="status" aria-live="polite"></p><p id="quadratic-active"></p>
+        <noscript>JavaScript is required for the quadratic editor, numerical fit and prediction table.</noscript>
+        <h4>Active quadratic OLS model</h4>
+        <p id="quadratic-equation"></p>
+        <dl class="poisson-statistics" id="quadratic-results" aria-live="polite">
+          <div><dt>Model status</dt><dd id="quadratic-status"></dd></div>
+          <div><dt>Number of observations</dt><dd id="quadratic-stat-n"></dd></div>
+          <div><dt>Intercept a</dt><dd id="quadratic-stat-a"></dd></div>
+          <div><dt>Linear coefficient b</dt><dd id="quadratic-stat-b"></dd></div>
+          <div><dt>Quadratic coefficient c</dt><dd id="quadratic-stat-c"></dd></div>
+          <div><dt>SSE — residual sum of squares</dt><dd id="quadratic-stat-SSE"></dd></div>
+          <div><dt>SST — total sum of squares</dt><dd id="quadratic-stat-SST"></dd></div>
+          <div><dt>SSR — explained sum of squares</dt><dd id="quadratic-stat-SSR"></dd></div>
+          <div><dt>R²</dt><dd id="quadratic-stat-rSquared"></dd></div>
+        </dl>
+        <p id="quadratic-interpretation"></p><p id="quadratic-checks"></p>
+        <details id="quadratic-numerics"><summary>Numerical method, rank and precision</summary>
+          <p>Householder QR with column pivoting operates on [1,z,z²], with z = (x − μ)/s. The stored center μ is the midpoint of the observed X range, not necessarily its sample mean; s is the maximum distance from that center. Responses are shifted by their minimum and scaled before solving. The fitted normalized coefficients are converted back to a,b,c; no normal-equation matrix is formed or inverted.</p>
+          <p>Valid means all numerical checks pass. Fewer than three distinct X values give Undefined because coefficients are not identifiable. Numerical rank loss, ill conditioning, unsupported range or unreliable original-coordinate reconstruction gives Unavailable. In either rejected case, the last valid dataset remains active.</p>
+          <p>The relative QR rank threshold is 64 × machine epsilon × max(n,3). Conditioning and coefficient reconstruction are checked against √machine epsilon, an approximate eight-significant-digit reliability budget. Reconstruction includes a rounding allowance and a round-trip coefficient discrepancy. This deliberately rejects extreme offsets when the original equation cannot reliably represent the normalized fit. It does not replace small coefficients with zero.</p>
+          <p>Predictions use the normalized polynomial. Residuals are computed in shifted response coordinates before adding back a large offset. SSE is summed directly from residuals using scaled, compensated accumulation. Thus subtracting rounded table entries can lose precision retained internally. Values display up to 12 significant digits; internal results remain unrounded. Complete metric checks use a tolerance scaled by observation count, machine epsilon and the triangular condition estimate.</p>
+          <p id="quadratic-diagnostics"></p>
+        </details>
+        <h4>Observed pairs and fitted parabola</h4>
+        <label id="quadratic-residual-control" for="quadratic-residuals"><input id="quadratic-residuals" type="checkbox" aria-describedby="quadratic-chart-note">Show residuals (quadratic model)</label>
+        <p id="quadratic-chart-note"></p><p id="quadratic-chart-warning" role="status"></p>
+        <div class="interarrival-chart"><canvas id="quadratic-chart" role="img" aria-label="Observed X,Y pairs, linear OLS line, quadratic OLS curve and optional quadratic vertical residuals" aria-describedby="quadratic-chart-note quadratic-chart-warning">Observed and predicted values are provided in the following table.</canvas></div>
+        <h4>Observations, predictions and residuals</h4>
+        <p id="quadratic-table-note"></p>
+        <table id="quadratic-table" aria-describedby="quadratic-table-note"><caption>Active observations and quadratic OLS predictions</caption>
+          <thead><tr><th scope="col">Observation</th><th scope="col">Observed X</th><th scope="col">Observed Y</th><th scope="col">Predicted Y</th><th scope="col">Residual</th></tr></thead>
+          <tbody id="quadratic-body"></tbody>
+        </table>
+        <p>The same active data drive the linear OLS fit, Pearson correlations and model comparison in section 7. The three Poisson experiments retain their own controls, parameters, resets and results.</p>
       </section>
 
       <section class="card" aria-labelledby="r-squared-comparison">
         <h3 id="r-squared-comparison">7. R² and Linear vs Quadratic Comparison</h3>
+        <div id="regression-comparison" aria-live="polite">
+          <h4>Active dataset: model comparison</h4>
+          <p>Both models below use the same active observations from the editor in section 6. The line and parabola share its chart; Show residuals continues to display quadratic-model vertical residuals only.</p>
+          <table id="comparison-table"><caption>In-sample OLS with an intercept on the same dataset</caption>
+            <thead><tr><th scope="col">Metric</th><th scope="col">Linear Regression</th><th scope="col">Quadratic Regression</th></tr></thead>
+            <tbody id="comparison-body"></tbody>
+          </table>
+          <dl class="poisson-statistics" id="comparison-statistics">
+            <div><dt>Pearson r(X,Y)</dt><dd id="comparison-pearson"></dd></div>
+            <div><dt>Pearson r(X,Y) squared</dt><dd id="comparison-pearson-squared"></dd></div>
+            <div><dt>Corr(Y,Ŷ quadratic)</dt><dd id="comparison-fitted"></dd></div>
+            <div><dt>Corr(Y,Ŷ quadratic) squared</dt><dd id="comparison-fitted-squared"></dd></div>
+            <div><dt>Delta R² (quadratic − linear)</dt><dd id="comparison-delta"></dd></div>
+          </dl>
+          <h4>Numerical verification of the identities</h4>
+          <ul id="comparison-checks">
+            <li><span id="comparison-linear-check"></span></li>
+            <li><span id="comparison-fitted-check"></span></li>
+            <li><span id="comparison-nested-check"></span></li>
+            <li><span id="comparison-equality-check"></span></li>
+          </ul>
+          <p id="comparison-interpretation"></p>
+          <details id="comparison-numerics"><summary>Comparison precision and conditions</summary>
+            <p>The numerical identities require in-sample OLS with an intercept and positive relevant variation. Exact mathematical equality is distinguished from floating-point agreement. Absolute and relative tolerances scale with machine epsilon, observation count and QR conditioning; their base value is capped at √ε. Values are compared before display rounding. No R² or near-zero coefficient clipping is applied.</p>
+            <p>If fitted variation is no larger than the QR rounding resolution, Corr(Y,Ŷ) is reported as Undefined at that resolution instead of correlating numerical noise. Predictions and coefficients are retained unchanged. A very small R² gain alone does not establish model equivalence: the normalized quadratic contribution must also be unresolved at the stated tolerance.</p>
+            <p id="comparison-diagnostics"></p>
+          </details>
+          <noscript>JavaScript is required for the active comparison; the theoretical identities below remain available.</noscript>
+        </div>
+
         <div id="r-squared-definition">
           <h4>Variation and goodness of fit</h4>
           <p>For the fitted values on the same observations used to minimize OLS, define ȳ = meanY and:</p>
@@ -211,14 +528,37 @@
           <p>The linear OLS fit is ŷ = 2, with SSE_linear = 14 and R²_linear = 0. The quadratic design has rank three; the coefficients a = 0, b = 0, c = 1 reproduce all five points exactly, giving SSE_quadratic = 0 and R²_quadratic = 1. Here Corr(Y, ŷ) = 1, whereas Corr(X, Y) = 0.</p>
           <p>A deterministic nonlinear relationship can therefore be missed completely by linear correlation. Interactive calculations and graphics for this example belong to Steps 5–6.</p>
         </div>
-        <p class="status">Interactive R² comparison: not yet implemented (Steps 5–6).</p>
+
       </section>
     </section>
 
     <section class="card" aria-labelledby="conclusions">
       <h2 id="conclusions">8. Results &amp; Conclusions</h2>
-      <p class="status">Empirical results and final conclusions: not yet implemented.</p>
-      <p>The theoretical foundations are complete. Later steps will compare simulated waiting and fixed-order arrival times with their laws, then compare linear and quadratic OLS fits under the conditions derived above. No simulated or fitted numerical results are reported here.</p>
+      <div id="conclusions-poisson">
+        <h3>Exercise 1 — Poisson Process</h3>
+        <p>A homogeneous Poisson process models random event counts with constant rate λ&gt;0 and independent, stationary increments. The theoretical results are N(t)~Poisson(λt), i.i.d. interarrival times Wᵢ~Exponential(rate=λ), and Tₖ~Gamma(shape=k, rate=λ). The zero-count argument, justified restart and convolution proof establish these laws; simulations illustrate them rather than prove them.</p>
+        <p>The histograms, ECDFs, empirical moments and descriptive distances D compare finite samples with the theoretical distributions. The rate changes the time scale; k changes the arrival distribution's mean, absolute variance and relative variation as shown in the comparative tables. Measurements are generated on request, and finite-sample differences are retained rather than forced to zero.</p>
+        <p>Counting paths stop at H and explicitly retain censoring information. Distribution comparisons instead generate a fixed number of complete waits or a fixed kth arrival across trajectory streams. Pooling different arrival orders or silently discarding arrivals beyond a horizon would answer a different, potentially biased question.</p>
+      </div>
+      <div id="conclusions-regression">
+        <h3>Exercise 2 — Quadratic Regression</h3>
+        <p>The parabola Ŷ=a+bX+cX² extends the line: it is quadratic in X but linear in its parameters. OLS estimates a,b,c by minimizing squared vertical residuals. The normal equations supply the derivation; the implemented centered/scaled Householder QR solver avoids solving unscaled normal equations.</p>
+        <h4>Regression — Experimental Comparisons</h4>
+        <p id="scientific-regression-note">Run Comparative Experiments in section 2 to fill this fixed-case summary. It uses the existing synthetic datasets and numerical APIs, independently of the active editor dataset. Cases B+ and B− are the positive and negative variants of the same linear reference.</p>
+        <table class="scientific-table" id="scientific-regression-table"><caption>Five reference cases A–E, including both signs of case B</caption>
+          <thead><tr><th scope="col">Synthetic case</th><th scope="col">Pearson r(X,Y)</th><th scope="col">Linear R²</th><th scope="col">Quadratic R²</th><th scope="col">Delta R²</th><th scope="col">Corr(Y,Ŷ quadratic)²</th><th scope="col">Identity states</th></tr></thead><tbody id="scientific-regression-body"></tbody>
+        </table>
+        <p id="conclusion-r-squared">For simple linear OLS with an intercept, varying X and Y, and evaluation on the same fitting observations, R²_linear=Corr(X,Y)². For quadratic OLS with an intercept, R²_quadratic=Corr(Y,Ŷ)² when Y and its fitted values both have positive variance. These are different correlations.</p>
+        <p id="conclusion-equality">The nested quadratic model cannot increase training SSE, so R²_quadratic≥R²_linear when SST&gt;0 and both models are identifiable. Under these same-dataset, intercept and full quadratic rank conditions, R²_quadratic=Corr(X,Y)² holds exactly when the quadratic term provides no further SSE reduction, equivalently estimated c=0 in exact arithmetic. Numerical checks use stated tolerances; uncertain cases remain Unavailable.</p>
+        <p id="conclusion-counterexample">For the fixed synthetic data X=[−2,−1,0,1,2], Y=[4,1,0,1,4], the exact parabola has a=0, b=0, c=1. Pearson r=0 and linear R²=0, yet quadratic R²=1 and ΔR²=1. Pearson can miss a deterministic nonlinear relationship; zero linear correlation does not imply independence.</p>
+        <p id="conclusion-degenerate">If Y is constant, SST=0 and centered R² is Undefined, even when SSE=0. If Y varies but the fitted predictions are constant, R²=0 while Corr(Y,Ŷ) is Undefined. Case E illustrates this distinction, allowing for the documented QR rounding resolution without altering coefficients. With fewer than three distinct X values, quadratic coefficients are not uniquely identifiable and the model is Undefined.</p>
+      </div>
+      <div id="conclusions-limitations">
+        <h3>Overall Conclusions &amp; Limitations</h3>
+        <p>Theory specifies distributions and OLS identities under explicit assumptions; empirical tables assess finite samples and numerical fits under those assumptions. A homogeneous rate, independent increments and complete distribution samples are model requirements. The seeded PRNG approximates randomness and independence; repeated seeds produce reproducible, coupled comparisons rather than independent new evidence.</p>
+        <p>Finite samples fluctuate, and increasing sample size does not force D to decrease on every run. D is descriptive and is not a p-value or a goodness-of-fit decision. Higher training R² does not guarantee better prediction on new data. Neither correlation nor regression establishes causality.</p>
+        <p>Computational limits protect the browser. Floating-point arithmetic can make extreme scales, nearly deficient rank or original-coordinate coefficient reconstruction unreliable; such results remain Undefined or Unavailable as appropriate. All comparisons retain their prior complete state on cancellation or error and add no new inference or fitting model.</p>
+      </div>
       <p>Background reading: <a href="https://www.stat.berkeley.edu/users/aldous/134/gravner.pdf#page=200">UC Berkeley probability notes — Poisson processes</a> and <a href="https://online.stat.psu.edu/stat501/Lesson01">Penn State STAT 501 — correlation and regression</a>.</p>
     </section>
   </main>

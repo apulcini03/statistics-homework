@@ -196,6 +196,33 @@ Explore linear association in customizable bivariate datasets, fit ordinary leas
 
 [Open Homework 8](homework-09/)
 
+## Homework 9 — Poisson Processes & Quadratic Regression
+
+Simulate Poisson event arrivals and compare their empirical distributions with theory, then extend OLS from a line to a parabola and examine the conditions linking R² and Pearson correlation.
+
+### Exercise 1 — Poisson Process
+
+- Seeded homogeneous Poisson counting trajectories N(t), rate controls and count statistics
+- Complete exponential interarrival samples and fixed-order Gamma/Erlang arrival samples
+- Theoretical definitions and proofs of the exponential and Gamma/Erlang laws
+- Normalized density histograms, theoretical densities, right-continuous ECDFs and theoretical CDFs
+- Descriptive ECDF–CDF distance D, with explicit censoring and shape-rate conventions
+- Reproducible comparative experiments across rates, sample sizes and arrival indices
+
+### Exercise 2 — Quadratic Regression
+
+- Editable paired numeric datasets and OLS coefficients a, b, c for Ŷ = a + bX + cX²
+- Normal-equation derivation and a centered/scaled Householder QR solver with column pivoting
+- Linear OLS reference, predictions, vertical residuals and a shared curve comparison
+- SSE, SST, SSR and R², with Pearson correlation and numerical identity verification
+- Conditions for R²_linear = Corr(X,Y)² and R²_quadratic = Corr(Y,Ŷ)²
+- Nested-model improvement and equality when the quadratic term adds no SSE reduction
+- Synthetic reference cases, degenerate fits, scientific conclusions and numerical limitations
+
+Comparative runs support cancellation and atomic results, remain independent of the interactive experiments, and retain numerical tables when Chart.js is unavailable.
+
+[Open Homework 9](homework-10/)
+
 ## Project Structure
 
 ```text
@@ -208,7 +235,8 @@ statistics-homework/
 ├── homework-06/    # HW 5 — Riemann, Lebesgue & Normal CDF
 ├── homework-07/    # HW 6 — Statistical Independence
 ├── homework-08/    # HW 7 — Modes of Convergence & Bayesian Inference
-├── homework-09/    # HW8 — Correlation & Linear Regression
+├── homework-09/    # HW 8 — Correlation & Linear Regression
+├── homework-10/    # HW 9 — Poisson Processes & Quadratic Regression
 ├── css/            # Shared styles
 ├── js/             # Homepage scripts
 ├── index.html      # Homepage
