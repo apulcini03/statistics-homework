@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HW 9 — Poisson Processes &amp; Quadratic Regression</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="script.js" defer></script>
+  <style>
+    header, main { overflow-wrap: anywhere; }
+    .card { min-width: 0; }
+    .card .formula { color: #253044; padding: 12px; background: #f4f7fb; border-radius: 6px; }
+    nav ol { padding-left: 20px; }
+    .status { max-width: 100%; }
+    h4 { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HW 9 — Poisson Processes &amp; Quadratic Regression</h1>
+    <p>Statistics for Cybersecurity</p>
+    <p>Step 1 of 8 — Project Structure &amp; Theoretical Background</p>
+  </header>
+  <main>
+    <a class="homework-button" href="../index.html">← Back to homepage</a>
+
+    <section class="card" aria-labelledby="assignment">
+      <h2 id="assignment">Assignment</h2>
+      <p>Study a homogeneous Poisson process and its waiting-time laws, then extend ordinary least squares from a line to a parabola. This page currently presents theory only; empirical results and interactive experiments will be added in later steps.</p>
+      <h3>Exercise 1</h3>
+      <blockquote>Simulate a Poisson process with rate λ. Determine the empirical distributions of the arrival times and interarrival times, compare them with the corresponding theoretical distributions, and prove the theoretical results.</blockquote>
+      <h3>Exercise 2</h3>
+      <blockquote>Perform the regression exercise using a parabola instead of a straight line. Discuss the coefficient of determination (R²), highlighting the differences from the linear case and examining whether, and under what conditions, it coincides with the square of the Pearson correlation coefficient.</blockquote>
+      <nav aria-label="Page sections">
+        <ol>
+          <li><a href="#poisson-theory">Poisson Process — Theoretical Background</a></li>
+          <li><a href="#poisson-simulation">Poisson Process Simulation</a></li>
+          <li><a href="#interarrival-distribution">Interarrival Time Distribution</a></li>
+          <li><a href="#arrival-distribution">Arrival Time Distribution</a></li>
+          <li><a href="#quadratic-theory">Quadratic Regression — Theory and Derivation</a></li>
+          <li><a href="#quadratic-experiment">Quadratic Regression — Interactive Experiment</a></li>
+          <li><a href="#r-squared-comparison">R² and Linear vs Quadratic Comparison</a></li>
+          <li><a href="#conclusions">Results &amp; Conclusions</a></li>
+        </ol>
+      </nav>
+    </section>
+
+    <section aria-labelledby="exercise-1">
+      <h2 id="exercise-1">Exercise 1 — Poisson Process</h2>
+
+      <section class="card" aria-labelledby="poisson-theory">
+        <h3 id="poisson-theory">1. Poisson Process — Theoretical Background</h3>
+        <p>A homogeneous Poisson process with finite rate λ &gt; 0 is a counting process {N(t): t ≥ 0}. N(t) counts event arrivals up to time t. Paths are nondecreasing, integer-valued and right-continuous, with unit jumps and finitely many events on every bounded time interval, almost surely.</p>
+        <p class="formula" id="initial-condition">N(0) = 0 almost surely</p>
+        <p>Increments over disjoint time intervals are independent. Increments are stationary: their distribution depends only on interval duration, not its starting time. In particular, for s, t ≥ 0:</p>
+        <p class="formula" id="poisson-increments">N(s + t) − N(s) ~ Poisson(λt); N(t) ~ Poisson(λt)</p>
+        <p class="formula" id="count-pmf">P(N(t) = n) = exp(−λt)(λt)^n / n!, for n = 0, 1, 2, …</p>
+        <p>At t = 0 the count is zero with probability one; in the mass formula use the convention 0^0 = 1. The parameter λ is the mean number of events per unit time: E[N(t)] = λt. Its units are inverse time.</p>
+        <p>Set T₀ = 0 and let Tₖ be the time of the k-th event, for a positive integer k. Distinguish an absolute arrival time from the gap between consecutive arrivals:</p>
+        <p class="formula" id="arrival-definition">Tₖ = inf{t ≥ 0: N(t) ≥ k}</p>
+        <p class="formula" id="waiting-definition">W₁ = T₁; Wᵢ = Tᵢ − Tᵢ₋₁ for i ≥ 2</p>
+      </section>
+
+      <section class="card" aria-labelledby="poisson-simulation">
+        <h3 id="poisson-simulation">2. Poisson Process Simulation</h3>
+        <p class="status">Simulation: not yet implemented (Steps 2–4).</p>
+        <h4>Sampling plan for the future experiments</h4>
+        <p>Unconditionally, all interarrival times have the same Exponential(λ) law. Arrival times Tₖ have different Gamma laws for different k. To estimate the distribution of a fixed Tₖ, collect the k-th arrival from many independent trajectories.</p>
+        <p>Do not pool T₁, T₂, T₃, … into one histogram and compare it with a single Gamma distribution: that pool mixes different arrival orders. Keep the chosen k fixed across trajectories.</p>
+        <p>A finite observation horizon H creates right censoring if the k-th arrival has not occurred by H. Silently dropping those trajectories estimates a conditional distribution given Tₖ ≤ H, not the unconditional law. Likewise, the final unfinished waiting time is censored, and retaining only gaps completed before H can bias an exponential comparison. Later experiments must disclose and handle censoring, or generate a fixed number of complete arrivals per trajectory without horizon-based exclusion.</p>
+        <p>No trajectories, empirical summaries or charts have been generated in this step.</p>
+      </section>
+
+      <section class="card" aria-labelledby="interarrival-distribution">
+        <h3 id="interarrival-distribution">3. Interarrival Time Distribution</h3>
+        <div id="first-wait-proof">
+          <h4>First waiting time</h4>
+          <p>For t ≥ 0, waiting longer than t for the first event is exactly the event that the count at t is zero. Apply the Poisson mass at zero:</p>
+          <p class="formula" id="waiting-survival">P(W₁ &gt; t) = P(N(t) = 0) = exp(−λt)</p>
+          <p>Taking one minus the survival function, then differentiating, gives the exponential CDF and density:</p>
+          <p class="formula" id="waiting-cdf">F_W(t) = 1 − exp(−λt), for t ≥ 0</p>
+          <p class="formula" id="waiting-density">f_W(t) = λ exp(−λt), for t ≥ 0</p>
+          <p>Both the CDF and density are zero for t &lt; 0. Here λ is a rate, not a scale; the equivalent scale parameter is 1/λ.</p>
+        </div>
+        <div id="iid-waits-proof">
+          <h4>Why every gap is independent and has the same law</h4>
+          <p>Write ℱ_t for the history of the process up to time t, with its usual right-continuous filtration. Each Tₖ is a stopping time because {Tₖ ≤ t} = {N(t) ≥ k}. It is finite almost surely: P(Tₖ &gt; t) = P(N(t) &lt; k) tends to zero as t tends to infinity.</p>
+          <p>The strong Markov property of this Poisson counting process says that, after an almost surely finite stopping time S, {N(S + t) − N(S): t ≥ 0} is a fresh rate-λ Poisson process independent of ℱ_S. This extends deterministic-time independent and stationary increments to random arrival times; that extension must be justified.</p>
+          <p>One justification approximates S from above by dyadic grid stopping times S_m = 2^(−m) ceil(2^m S). At each grid time, independent stationary increments give the same future law independent of the past; partitioning by the countably many possible grid values proves this for S_m. Since ℱ_S is contained in ℱ_{S_m}, right-continuity of the paths, S_m ↓ S and bounded convergence pass these finite-dimensional laws and independence to S. This establishes the required restart property without assuming independent waiting times in advance.</p>
+          <p>Apply this result at Tₖ (and at T₀ = 0). The chance of no event in the next t units of time, conditionally on the entire history up to that arrival, is:</p>
+          <p class="formula" id="conditional-wait">P(Wₖ₊₁ &gt; t | ℱ_Tₖ) = exp(−λt), for t ≥ 0</p>
+          <p>The conditional law does not depend on the past, so Wₖ₊₁ is independent of all earlier gaps and has the same law as W₁. Iterating proves mutual independence and identical distributions:</p>
+          <p class="formula" id="iid-waits">W₁, W₂, … are i.i.d. Exponential(λ)</p>
+          <p>Memorylessness is consistent with this result: P(W &gt; s + t | W &gt; s) = exp(−λt) for s, t ≥ 0. Memorylessness of one marginal distribution alone would not prove independence between several variables; the process restart argument supplies it here.</p>
+        </div>
+        <div id="waiting-moments-proof">
+          <h4>Mean and variance</h4>
+          <p>Integrating the survival function gives E[W] = ∫₀^∞ exp(−λt) dt = 1/λ. Integration by parts gives E[W²] = 2∫₀^∞ t exp(−λt) dt = 2/λ². Subtracting E[W]² yields:</p>
+          <p class="formula" id="waiting-moments">E[W] = 1/λ; Var(W) = 1/λ²</p>
+        </div>
+        <p class="status">Empirical interarrival comparison: not yet implemented (Steps 2–4).</p>
+      </section>
+
+      <section class="card" aria-labelledby="arrival-distribution">
+        <h3 id="arrival-distribution">4. Arrival Time Distribution</h3>
+        <p>For each positive integer k, the k-th arrival time is the sum of k independent exponential gaps with the same rate:</p>
+        <p class="formula" id="arrival-sum">Tₖ = W₁ + W₂ + … + Wₖ ~ Gamma(shape = k, rate = λ)</p>
+        <p>For integer shape this distribution is also called Erlang. Its scale is 1/λ; the shape k is dimensionless.</p>
+        <p class="formula" id="arrival-density">f_Tₖ(t) = λ^k t^(k−1) exp(−λt) / (k−1)!, for t ≥ 0</p>
+        <p>Use t^0 = 1 also at t = 0; this makes the k = 1 formula the exponential density. The density and CDF are zero for t &lt; 0.</p>
+        <div id="gamma-convolution-proof">
+          <h4>Proof by convolution and induction</h4>
+          <p>Base case: T₁ = W₁ ~ Exponential(λ), which is Gamma(shape = 1, rate = λ). Suppose the stated density holds for Tₖ. The already proved independence of the gaps makes Tₖ independent of Wₖ₊₁. For t ≥ 0, convolve their densities:</p>
+          <p class="formula" id="convolution-step">f_Tₖ₊₁(t) = ∫₀^t f_Tₖ(u) f_W(t − u) du</p>
+          <p class="formula" id="convolution-integrand">= [λ^(k+1) exp(−λt) / (k−1)!] ∫₀^t u^(k−1) du</p>
+          <p class="formula" id="convolution-result">= λ^(k+1) t^k exp(−λt) / k!</p>
+          <p>The last step uses ∫₀^t u^(k−1) du = t^k/k. This is precisely the density with shape k + 1 and rate λ, completing induction.</p>
+        </div>
+        <div id="arrival-cdf-proof">
+          <h4>Count–arrival duality and the CDF</h4>
+          <p>By the definitions of counting and arrival order, the k-th event has arrived by t exactly when at least k events have occurred by t:</p>
+          <p class="formula" id="count-arrival-duality">P(Tₖ ≤ t) = P(N(t) ≥ k)</p>
+          <p>Take the complement of the Poisson probabilities for counts from zero through k − 1:</p>
+          <p class="formula" id="arrival-cdf">F_Tₖ(t) = 1 − exp(−λt) Σ[j=0,…,k−1] (λt)^j / j!, for t ≥ 0</p>
+          <p>This CDF starts at zero, tends to one and differentiates for t &gt; 0 to the density above: adjacent terms cancel, leaving λ exp(−λt)(λt)^(k−1)/(k−1)!. For k = 1 it reduces to 1 − exp(−λt), confirming consistency with T₁. The convolution proof and the count-based CDF therefore agree.</p>
+        </div>
+        <p>Means add across the k gaps, and variances add because the gaps are independent:</p>
+        <p class="formula" id="arrival-moments">E[Tₖ] = k/λ; Var(Tₖ) = k/λ²</p>
+        <p class="status">Empirical fixed-order arrival comparison: not yet implemented (Steps 2–4).</p>
+      </section>
+    </section>
+
+    <section aria-labelledby="exercise-2">
+      <h2 id="exercise-2">Exercise 2 — Quadratic Regression</h2>
+
+      <section class="card" aria-labelledby="quadratic-theory">
+        <h3 id="quadratic-theory">5. Quadratic Regression — Theory and Derivation</h3>
+        <p>For n finite paired observations (xᵢ, yᵢ), the quadratic model predicts:</p>
+        <p class="formula" id="quadratic-model">ŷᵢ = a + bxᵢ + cxᵢ²</p>
+        <p>The intercept is a, b is the coefficient of the linear term, and c is the coefficient of the quadratic term. When c = 0 the model reduces to a straight line. For c ≠ 0 it is nonlinear in the predictor X, but it remains linear in the parameters a, b and c.</p>
+        <p>All sums in the regression sections run over i = 1, …, n. Ordinary least squares (OLS), including an intercept, minimizes squared vertical residuals:</p>
+        <p class="formula" id="quadratic-objective">SSE(a, b, c) = Σ(yᵢ − a − bxᵢ − cxᵢ²)²</p>
+        <div id="normal-equations-proof">
+          <h4>Derivation from the partial derivatives</h4>
+          <p>Write eᵢ = yᵢ − a − bxᵢ − cxᵢ². Differentiating with respect to each coefficient and setting the result to zero gives:</p>
+          <p class="formula" id="normal-derivative-a">∂SSE/∂a = −2Σeᵢ = 0</p>
+          <p class="formula" id="normal-derivative-b">∂SSE/∂b = −2Σxᵢeᵢ = 0</p>
+          <p class="formula" id="normal-derivative-c">∂SSE/∂c = −2Σxᵢ²eᵢ = 0</p>
+          <p>Expand the residuals and collect the coefficients:</p>
+          <p class="formula" id="normal-equation-a">na + bΣxᵢ + cΣxᵢ² = Σyᵢ</p>
+          <p class="formula" id="normal-equation-b">aΣxᵢ + bΣxᵢ² + cΣxᵢ³ = Σxᵢyᵢ</p>
+          <p class="formula" id="normal-equation-c">aΣxᵢ² + bΣxᵢ³ + cΣxᵢ⁴ = Σxᵢ²yᵢ</p>
+          <p>In the following matrix notation only, X denotes the n × 3 design matrix, rather than the scalar predictor. Its i-th row and the coefficient vector are:</p>
+          <p class="formula" id="design-row">rowᵢ(X) = [1, xᵢ, xᵢ²]; β = [a, b, c]ᵀ; ŷ = Xβ</p>
+          <p class="formula" id="matrix-normal-equations">(XᵀX)β = Xᵀy</p>
+        </div>
+        <div id="rank-conditions">
+          <h4>Identifiability and numerical solution</h4>
+          <p>The coefficients are uniquely identifiable if and only if rank(X) = 3. This requires n ≥ 3 and at least three distinct observed X values, which are also sufficient in exact arithmetic: a polynomial of degree at most two that vanishes at three distinct values must have all three coefficients zero. Thus the design columns are independent.</p>
+          <p>The least-squares objective is convex; at full column rank it is strictly convex, so the normal equations characterize its unique global minimum. With fewer distinct X values, the three coefficients are not uniquely identifiable.</p>
+          <p>The normal equations provide a theoretical derivation, not a numerical implementation. A later solver should preferably use QR factorization of the design matrix, with appropriate scaling and rank checks. Explicit inversion of XᵀX should be avoided; forming XᵀX also squares the spectral condition number at full rank. Nearly coincident or extreme predictor values can still cause numerical difficulty even when exact rank is three.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="quadratic-experiment">
+        <h3 id="quadratic-experiment">6. Quadratic Regression — Interactive Experiment</h3>
+        <p class="status">Dataset editor, numerical fitting and plots: not yet implemented (Steps 5–6).</p>
+        <p>This section will allow paired data to be fitted with a parabola and a line, with predictions, residuals and comparison metrics. No coefficients have been calculated for an active dataset in this step.</p>
+      </section>
+
+      <section class="card" aria-labelledby="r-squared-comparison">
+        <h3 id="r-squared-comparison">7. R² and Linear vs Quadratic Comparison</h3>
+        <div id="r-squared-definition">
+          <h4>Variation and goodness of fit</h4>
+          <p>For the fitted values on the same observations used to minimize OLS, define ȳ = meanY and:</p>
+          <p class="formula" id="sst-definition">SST = Σ(yᵢ − ȳ)²</p>
+          <p class="formula" id="sse-definition">SSE = Σ(yᵢ − ŷᵢ)²</p>
+          <p class="formula" id="ssr-definition">SSR = Σ(ŷᵢ − ȳ)²</p>
+          <p class="formula" id="r-squared-definition-formula">R² = 1 − SSE/SST, when SST &gt; 0</p>
+          <p>If Y is constant, SST = 0 and this centered R² is undefined, even for an exact fit. No automatic value of one is assigned.</p>
+        </div>
+        <div id="ols-decomposition-proof">
+          <h4>Why the training decomposition holds with an intercept</h4>
+          <p>The OLS residual vector is orthogonal to every design column. Since the model includes an intercept and ŷ is in the column space, Σeᵢ = 0 and Σeᵢŷᵢ = 0. Therefore the fitted mean equals ȳ and Σeᵢ(ŷᵢ − ȳ) = 0. Expanding yᵢ − ȳ = (ŷᵢ − ȳ) + eᵢ gives:</p>
+          <p class="formula" id="ols-decomposition">SST = SSR + SSE; 0 ≤ R² ≤ 1 when SST &gt; 0</p>
+          <p>These are exact-arithmetic, in-sample OLS properties with an intercept. They do not automatically hold for a model without an intercept, arbitrary predictions or evaluation on new data. A centered out-of-sample R² can be negative. Floating-point computation also requires numerical checks.</p>
+        </div>
+        <div id="pearson-relationship">
+          <h4>Which Pearson correlation is relevant?</h4>
+          <p>Here Corr denotes Pearson correlation of the indicated observed or fitted sample vectors. It is defined only when both vectors have strictly positive centered sums of squares.</p>
+          <p class="formula" id="linear-r-squared">R²_linear = Corr(X, Y)²</p>
+          <p>This first identity applies to simple linear OLS with an intercept on the same data, when X and Y both vary.</p>
+          <p class="formula" id="quadratic-r-squared">R²_quadratic = Corr(Y, ŷ)², when this correlation is defined</p>
+          <p>For the quadratic OLS fit with an intercept, orthogonality gives Σ(yᵢ − ȳ)(ŷᵢ − ȳ) = SSR. If SST &gt; 0 and SSR &gt; 0, Pearson correlation of observed and fitted responses is SSR / √(SST × SSR). Squaring gives SSR/SST = R². This fitted-response identity holds for other OLS design matrices with an intercept as well.</p>
+          <p>If SST &gt; 0 but SSR = 0, the fitted response is constant: R² = 0 remains defined, while Corr(Y, ŷ) is undefined. This exception must not be hidden by substituting zero for an undefined correlation.</p>
+          <p class="formula" id="quadratic-not-pearson-x">R²_quadratic ≠ Corr(X, Y)² in general</p>
+          <p>Pearson correlation between the raw X and Y values measures linear association only. It does not generally describe the variation explained by the quadratic predictor.</p>
+        </div>
+        <div id="nested-models">
+          <h4>Nested models and the condition for equality</h4>
+          <p>On the same dataset, the quadratic design contains every straight-line fit by setting c = 0. With an intercept, exact OLS minimization, identifiable models and SST &gt; 0:</p>
+          <p class="formula" id="nested-sse">SSE_quadratic ≤ SSE_linear; R²_quadratic ≥ R²_linear</p>
+          <p>Equality holds precisely when the quadratic term provides no further reduction in SSE. In a full-rank quadratic model this is equivalent to the estimated c = 0, in exact arithmetic: equality makes the optimal line also a quadratic minimizer, and uniqueness forces its quadratic coefficient to be zero. Conversely, c = 0 gives the optimal linear fit. Thus, under these conditions, R²_quadratic equals Corr(X, Y)² exactly when the additional quadratic term gives no improvement.</p>
+          <p>A higher training R² does not necessarily mean better prediction on new data; adding flexibility can fit noise. Regression describes statistical associations and does not by itself establish causality.</p>
+        </div>
+        <div id="quadratic-counterexample">
+          <h4>Synthetic illustrative example: Y = X²</h4>
+          <p>This is a theoretical, manually verifiable example, not output from an implemented calculator:</p>
+          <p class="formula" id="counterexample-data">X = [−2, −1, 0, 1, 2]; Y = [4, 1, 0, 1, 4]</p>
+          <p>The averages are x̄ = 0 and ȳ = 2. Symmetry gives Σxᵢ(yᵢ − 2) = 0, while Σxᵢ² = 10 and SST = Σ(yᵢ − 2)² = 14 are positive. Therefore r(X, Y) = 0.</p>
+          <p>The linear OLS fit is ŷ = 2, with SSE_linear = 14 and R²_linear = 0. The quadratic design has rank three; the coefficients a = 0, b = 0, c = 1 reproduce all five points exactly, giving SSE_quadratic = 0 and R²_quadratic = 1. Here Corr(Y, ŷ) = 1, whereas Corr(X, Y) = 0.</p>
+          <p>A deterministic nonlinear relationship can therefore be missed completely by linear correlation. Interactive calculations and graphics for this example belong to Steps 5–6.</p>
+        </div>
+        <p class="status">Interactive R² comparison: not yet implemented (Steps 5–6).</p>
+      </section>
+    </section>
+
+    <section class="card" aria-labelledby="conclusions">
+      <h2 id="conclusions">8. Results &amp; Conclusions</h2>
+      <p class="status">Empirical results and final conclusions: not yet implemented.</p>
+      <p>The theoretical foundations are complete. Later steps will compare simulated waiting and fixed-order arrival times with their laws, then compare linear and quadratic OLS fits under the conditions derived above. No simulated or fitted numerical results are reported here.</p>
+      <p>Background reading: <a href="https://www.stat.berkeley.edu/users/aldous/134/gravner.pdf#page=200">UC Berkeley probability notes — Poisson processes</a> and <a href="https://online.stat.psu.edu/stat501/Lesson01">Penn State STAT 501 — correlation and regression</a>.</p>
+    </section>
+  </main>
+  <footer>Statistics — HW 9: Poisson Processes &amp; Quadratic Regression</footer>
+</body>
+</html>
