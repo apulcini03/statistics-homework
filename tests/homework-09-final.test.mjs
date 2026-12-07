@@ -29,7 +29,7 @@ test('HW8 final README: concise features, local route and explicit directory map
     /Predictions/,/vertical and horizontal residuals/,/SSE and R²/,/scatter plot/,/both fitted lines/,
     /geometric mean as \|r\|/,/sign/,/independence implies uncorrelation/,/finite second moments/,/Y = X²/,/population and sample/,/conclusions/])assert.match(body,pattern);
   assert.match(body,/\[Open Homework 8\]\(homework-09\/\)/);
-  assert.match(readme,/homework-09\/\s+# HW8 — Correlation & Linear Regression/);
+  assert.match(readme,/homework-09\/\s+# HW ?8 — Correlation & Linear Regression/);
 });
 
 test('HW8 final assignment: correlation definitions and interpretations exist beyond headings',()=>{

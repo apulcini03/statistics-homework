@@ -115,6 +115,7 @@
           <li><a href="#poisson-simulation">Poisson Process Simulation</a></li>
           <li><a href="#interarrival-distribution">Interarrival Time Distribution</a></li>
           <li><a href="#arrival-distribution">Arrival Time Distribution</a></li>
+          <li><a href="#cauchy-schwarz">Exercise 1.B — Cauchy–Schwarz Inequality</a></li>
           <li><a href="#quadratic-theory">Quadratic Regression — Theory and Derivation</a></li>
           <li><a href="#quadratic-experiment">Quadratic Regression — Interactive Experiment</a></li>
           <li><a href="#r-squared-comparison">R² and Linear vs Quadratic Comparison</a></li>
@@ -372,6 +373,88 @@
           <p>The pure theoretical API accepts integer shapes 1–1000; this experiment limits k to 30. Extremely small theoretical tails may round to zero, or complements to one, at floating-point range limits. Unrepresentable sample moments, overflowing or nonadvancing arrival sums, and unsupported subnormal sample results are rejected while preserving the previous valid sample. The PRNG has the same finite resolution and noncryptographic limitations as the earlier experiments.</p>
         </details>
       </section>
+    </section>
+
+    <section class="card" aria-labelledby="cauchy-schwarz">
+      <h2 id="cauchy-schwarz">Exercise 1.B — Cauchy–Schwarz Inequality</h2>
+      <p>This finite-dimensional inequality explains why Pearson correlation is normalized to the interval [−1,1]. It is a mathematical proof, independent of the simulations and fits on this page.</p>
+      <div id="cs-definitions">
+        <h3>Real vectors, dot product and Euclidean norm</h3>
+        <p>Let n be a positive integer and let x and y be any real vectors of the same dimension, including zero vectors. All sums below run from i=1 to n.</p>
+        <p class="formula" id="cs-vectors">x=(x₁,…,xₙ), y=(y₁,…,yₙ) ∈ ℝⁿ</p>
+        <p class="formula" id="cs-dot">x·y = Σ xᵢyᵢ</p>
+        <p class="formula" id="cs-norm">‖x‖ = √(Σ xᵢ²), ‖y‖ = √(Σ yᵢ²)</p>
+        <p class="formula" id="cs-inequality">|x·y| ≤ ‖x‖ ‖y‖</p>
+      </div>
+      <div id="cs-proof">
+        <h3>Proof from a nonnegative squared norm</h3>
+        <ol>
+          <li id="cs-zero-case"><strong>Handle the zero vector first.</strong> If y=0, then x·y=0 and ‖y‖=0. Both sides of the inequality are zero for every x, so equality holds without any division. For the remaining steps assume y≠0, hence ‖y‖²&gt;0.</li>
+          <li><strong>Expand the squared norm.</strong> For every real t, each coordinate square is nonnegative, so their sum is nonnegative:
+            <p class="formula" id="cs-expansion">0 ≤ ‖x−ty‖² = Σ(xᵢ−tyᵢ)² = ‖x‖² − 2t(x·y) + t²‖y‖²</p>
+          </li>
+          <li><strong>Choose the minimizing scalar.</strong> Since the quadratic coefficient ‖y‖² is positive, completing the square (or differentiating in t) gives its unique minimum at:
+            <p class="formula" id="cs-choice">t₀ = (x·y)/‖y‖²</p>
+            <p>Substitute this value into the expansion. The cross term contributes −2(x·y)²/‖y‖² and the last term contributes +(x·y)²/‖y‖²:</p>
+            <p class="formula" id="cs-minimum">0 ≤ ‖x−t₀y‖² = ‖x‖² − (x·y)²/‖y‖²</p>
+          </li>
+          <li><strong>Rearrange and take nonnegative square roots.</strong> Multiplication by the positive number ‖y‖² preserves the inequality:
+            <p class="formula" id="cs-squared-bound">(x·y)² ≤ ‖x‖²‖y‖²</p>
+            <p>Both sides are nonnegative. The square-root function preserves their order, and √((x·y)²)=|x·y|, which proves:</p>
+            <p class="formula" id="cs-proof-result">|x·y| ≤ ‖x‖ ‖y‖</p>
+          </li>
+        </ol>
+      </div>
+      <div id="cs-equality">
+        <h3>When does equality hold?</h3>
+        <p>For y≠0, every rearrangement above is reversible. Equality holds if and only if ‖x−t₀y‖²=0. A sum of real squares is zero exactly when every coordinate is zero, so this is equivalent to x=t₀y. Conversely, if x=ty for any real scalar t, then |x·y|=|t|‖y‖²=‖x‖‖y‖.</p>
+        <p>If y=0, equality always holds, as already proved; if x=0, it also holds with both sides zero. Thus equality holds if and only if the pair of vectors is linearly dependent, including the case where either vector is zero. When both vectors are nonzero this means x=ty for a nonzero real t; t may be positive or negative.</p>
+      </div>
+      <div id="cs-pearson">
+        <h3>Why Pearson correlation lies between −1 and 1</h3>
+        <p>For finite paired observations, form the centered vectors u and v using their sample means:</p>
+        <p class="formula" id="cs-centered">uᵢ = xᵢ−meanX, vᵢ = yᵢ−meanY</p>
+        <p class="formula" id="cs-centered-sums">Sxx = ‖u‖², Syy = ‖v‖², Sxy = u·v</p>
+        <p>When both centered vectors have positive norm, Pearson's coefficient is:</p>
+        <p class="formula" id="cs-pearson-formula">r = (u·v)/(‖u‖ ‖v‖)</p>
+        <p>Apply Cauchy–Schwarz to u and v, then divide by the strictly positive denominator ‖u‖‖v‖:</p>
+        <p class="formula" id="cs-pearson-division">|u·v| ≤ ‖u‖‖v‖ ⇒ |r| = |u·v|/(‖u‖‖v‖) ≤ 1</p>
+        <p class="formula" id="cs-pearson-bound">−1 ≤ r ≤ 1</p>
+        <p>This proves the normalization mathematically: the dot product is scaled by a product of lengths that bounds its magnitude. If X or Y is constant, its centered vector is zero and the denominator vanishes. Pearson is then Undefined; zero is not a substitute for an undefined correlation.</p>
+        <p id="cs-perfect-correlation">With both centered norms positive, |r|=1 holds exactly when u and v are proportional. Writing v=βu, with β≠0, gives yᵢ=α+βxᵢ for every observation, where α=meanY−β meanX. Thus r=1 means a perfect increasing affine relationship (β&gt;0), and r=−1 means a perfect decreasing affine relationship (β&lt;0). The uncentered data need not lie on a line through the origin.</p>
+      </div>
+      <div id="cs-regression">
+        <h3>Connection with Exercise 2</h3>
+        <p>For simple linear OLS with an intercept, varying X and Y, and evaluation on the same observations used to fit the line:</p>
+        <p class="formula" id="cs-linear-r-squared">R²_linear = r², hence 0 ≤ R²_linear ≤ 1</p>
+        <p>Cauchy–Schwarz directly bounds Pearson; this consequence for the simple linear fit uses the separate identity R²_linear=r². It does not replace the general OLS proof of the R² range via residual orthogonality and the sum-of-squares decomposition. In particular, R²_quadratic=Corr(X,Y)² does not hold in general.</p>
+        <p>See <a href="#pearson-relationship">the fitted-response correlation identity</a> and <a href="#ols-decomposition-proof">the in-sample OLS decomposition</a> for the broader conditions, including constant fitted predictions.</p>
+      </div>
+      <div id="cs-examples">
+        <h3>Three illustrative vector examples</h3>
+        <p>These are raw-vector examples, not statements about sample correlations: Pearson first centers the observations.</p>
+        <h4>Example A — Positive equality</h4>
+        <p class="formula" id="cs-example-positive">x=(1,2), y=(2,4): x·y=10, ‖x‖=√5, ‖y‖=√20, |x·y|=‖x‖‖y‖=10</p>
+        <p>Here y=2x, so the vectors are positively proportional.</p>
+        <h4>Example B — Negative proportionality</h4>
+        <p class="formula" id="cs-example-negative">x=(1,2), y=(−2,−4): x·y=−10, ‖x‖=√5, ‖y‖=√20, |x·y|=‖x‖‖y‖=10</p>
+        <p>Here y=−2x; the negative dot product still gives equality after taking its absolute value.</p>
+        <h4>Example C — Strict inequality</h4>
+        <p class="formula" id="cs-example-strict">x=(1,0), y=(0,1): |x·y|=0 &lt; ‖x‖‖y‖=1</p>
+        <p>The nonzero vectors are perpendicular and linearly independent, so the inequality is strict.</p>
+      </div>
+      <details id="holder-extension">
+        <summary>Optional Extension — Hölder's Inequality</summary>
+        <p>For real vectors of the same finite dimension and conjugate exponents p,q&gt;1 with 1/p+1/q=1, define ‖x‖_p=(Σ|xᵢ|^p)^(1/p) and ‖y‖_q=(Σ|yᵢ|^q)^(1/q). Then:</p>
+        <p class="formula" id="holder-inequality">Σ|xᵢyᵢ| ≤ (Σ|xᵢ|^p)^(1/p) (Σ|yᵢ|^q)^(1/q) = ‖x‖_p ‖y‖_q</p>
+        <p id="holder-zero-case">If either norm is zero, its vector is zero and both sides vanish. Otherwise put M=‖x‖_p&gt;0 and N=‖y‖_q&gt;0, and normalize aᵢ=|xᵢ|/M, bᵢ=|yᵢ|/N.</p>
+        <p id="holder-young-proof">Young's inequality states ab≤a^p/p+b^q/q for nonnegative a,b. To justify it, for b&gt;0 maximize ab−a^p/p over a≥0: the derivative b−a^(p−1) changes from positive to negative at a=b^(q−1), giving the maximum b^q/q. For b=0 the inequality is immediate.</p>
+        <p>Apply Young coordinate by coordinate and sum. Since Σaᵢ^p=Σbᵢ^q=1:</p>
+        <p class="formula" id="holder-normalized">Σaᵢbᵢ ≤ (1/p)Σaᵢ^p + (1/q)Σbᵢ^q = 1/p+1/q = 1</p>
+        <p>Multiplying by the positive product MN proves Hölder. At p=q=2, both norms are Euclidean. The triangle inequality for a finite sum then gives the dot-product version of Cauchy–Schwarz:</p>
+        <p class="formula" id="holder-euclidean">|Σxᵢyᵢ| ≤ Σ|xᵢyᵢ| ≤ ‖x‖₂‖y‖₂</p>
+      </details>
+      <p>Reference: <a href="https://dlmf.nist.gov/1.7.i">NIST DLMF — finite-sum Cauchy–Schwarz and Hölder inequalities</a>.</p>
     </section>
 
     <section aria-labelledby="exercise-2">

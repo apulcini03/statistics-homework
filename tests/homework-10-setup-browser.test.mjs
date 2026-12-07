@@ -12,7 +12,7 @@ const openPage=async()=>{
   await browser.send('Page.navigate',{url:origin+'/homework-10/'});
   await browser.waitFor("location.pathname==='/homework-10/'&&document.readyState==='complete'");
 };
-const sections=['poisson-theory','poisson-simulation','interarrival-distribution','arrival-distribution',
+const sections=['poisson-theory','poisson-simulation','interarrival-distribution','arrival-distribution','cauchy-schwarz',
   'quadratic-theory','quadratic-experiment','r-squared-comparison','conclusions'];
 async function screenshot(name,id){
   const directory=process.env.HW9_SETUP_SCREENSHOT_DIR;if(!directory)return;
@@ -21,7 +21,7 @@ async function screenshot(name,id){
   await writeFile(path.join(directory,name),Buffer.from(shot.data,'base64'));
 }
 
-test('HW9 browser: real page, English content, blue shared header and eight theory/experiment sections',async()=>{
+test('HW9 browser: real page, English content, blue shared header and existing sections plus Exercise 1.B',async()=>{
   await openPage();
   const state=await browser.evaluate(`({lang:document.documentElement.lang,title:document.title,
     header:getComputedStyle(document.querySelector('header')).backgroundImage,

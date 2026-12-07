@@ -13,7 +13,7 @@ const element=id=>{
 };
 const card=id=>strip(html.split(`<section class="card" aria-labelledby="${id}">`)[1].split('</section>')[0]);
 const formula=(id,expected)=>assert.equal(compact(element(id)),compact(expected));
-const sections=['poisson-theory','poisson-simulation','interarrival-distribution','arrival-distribution',
+const sections=['poisson-theory','poisson-simulation','interarrival-distribution','arrival-distribution','cauchy-schwarz',
   'quadratic-theory','quadratic-experiment','r-squared-comparison','conclusions'];
 
 test('HW9 setup: files, metadata, shared assets and academic directory mapping',()=>{
@@ -25,7 +25,7 @@ test('HW9 setup: files, metadata, shared assets and academic directory mapping',
   assert.match(strip(html),/Step 8 of 8/);assert.match(strip(html),/Back to homepage/);
 });
 
-test('HW9 structure: both assignments and eight distinct ordered cards with local navigation',()=>{
+test('HW9 structure: both assignments and original eight sections plus Exercise 1.B with local navigation',()=>{
   assert.deepEqual([...html.matchAll(/<section class="card" aria-labelledby="([^"]+)"/g)].map(m=>m[1]),['assignment',...sections]);
   assert.deepEqual([...html.matchAll(/<li><a href="#([^"]+)"/g)].map(m=>m[1]),sections);
   assert.match(element('exercise-1'),/Exercise 1 — Poisson Process/);assert.match(element('exercise-2'),/Exercise 2 — Quadratic Regression/);

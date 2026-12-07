@@ -209,6 +209,13 @@ Simulate Poisson event arrivals and compare their empirical distributions with t
 - Descriptive ECDF–CDF distance D, with explicit censoring and shape-rate conventions
 - Reproducible comparative experiments across rates, sample sizes and arrival indices
 
+### Exercise 1.B — Cauchy–Schwarz Inequality
+
+- Mathematical proof from a nonnegative squared norm, including zero vectors and equality conditions
+- Centered-vector derivation of Pearson correlation normalization and perfect affine relationships
+- Connection with linear OLS R² and distinction from quadratic regression
+- Optional Hölder generalization with a finite-sum proof using Young's inequality
+
 ### Exercise 2 — Quadratic Regression
 
 - Editable paired numeric datasets and OLS coefficients a, b, c for Ŷ = a + bX + cX²

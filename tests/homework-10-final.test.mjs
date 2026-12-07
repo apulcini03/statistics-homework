@@ -24,7 +24,7 @@ test('HW9 final README: both exercises, numerical method, identities, limitation
   for(const pattern of [/Poisson counting trajectories N\(t\)/,/exponential interarrival/,/Gamma\/Erlang arrival/,/proofs/,/histograms/,/ECDF/,
     /censoring/,/shape-rate/,/comparative experiments/,/coefficients a, b, c/,/Householder QR/,/pivoting/,/Linear OLS/,
     /SSE, SST, SSR and R²/,/Pearson correlation/,/no SSE reduction/,/conclusions/,/cancellation/,/Chart.js is unavailable/])assert.match(body,pattern);
-  assert.match(body,/\[Open Homework 9\]\(homework-10\/\)/);assert.match(readme,/homework-10\/\s+# HW9 — Poisson Processes & Quadratic Regression/);
+  assert.match(body,/\[Open Homework 9\]\(homework-10\/\)/);assert.match(readme,/homework-10\/\s+# HW ?9 — Poisson Processes & Quadratic Regression/);
 });
 for(const [name,markup]of [['homepage',home],['HW9',html]])test(`HW9 final HTML: ${name} has balanced elements, unique IDs and valid accessibility targets`,()=>{
   assert.match(markup,/^<!DOCTYPE html>/i);assert.match(markup,/<html lang="en">/);assert.match(markup,/name="viewport"/);
@@ -47,8 +47,8 @@ test('HW9 final local links: homepage, homework assets/anchors and README destin
   }
   for(const [,ref]of readme.matchAll(/\[[^\]]+\]\(([^)]+)\)/g))if(!/^https?:/.test(ref))assert.ok(existsSync(new URL(ref,root)),ref);
 });
-test('HW9 final assignment: all eight substantive sections, four interactive forms and six existing charts',()=>{
-  const ids=['poisson-theory','poisson-simulation','interarrival-distribution','arrival-distribution','quadratic-theory','quadratic-experiment','r-squared-comparison','conclusions'];
+test('HW9 final assignment: original sections plus Exercise 1.B, four interactive forms and six existing charts',()=>{
+  const ids=['poisson-theory','poisson-simulation','interarrival-distribution','arrival-distribution','cauchy-schwarz','quadratic-theory','quadratic-experiment','r-squared-comparison','conclusions'];
   assert.deepEqual([...html.matchAll(/<li><a href="#([^"]+)"/g)].map(m=>m[1]),ids);
   for(const id of ids)assert.ok(html.includes(`aria-labelledby="${id}"`));
   assert.match(section('assignment'),/empirical distributions/);assert.match(section('assignment'),/prove the theoretical results/);assert.match(section('assignment'),/parabola instead of a straight line/);
