@@ -8,9 +8,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
   <script src="script.js" defer></script>
   <style>
-    header, main { overflow-wrap: anywhere; }
-    .card { min-width: 0; }
-    .card .formula { color: #253044; padding: 12px; background: #f4f7fb; border-radius: 6px; }
     nav ol { padding-left: 20px; }
     .status { max-width: 100%; }
     h4 { margin-bottom: 8px; }
@@ -20,46 +17,46 @@
     .poisson-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
     .poisson-actions button { max-width: 100%; white-space: normal; }
     .poisson-statistics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
-    .poisson-statistics > div { min-width: 0; padding: 12px; background: #edf2f7; border-radius: 6px; }
+    .poisson-statistics > div { min-width: 0; padding: 12px; background: var(--color-surface-muted); border-radius: var(--radius-sm); }
     .poisson-statistics dt { font-weight: bold; }
     .poisson-statistics dd { margin: 0; font-variant-numeric: tabular-nums; }
     .poisson-chart { position: relative; width: 100%; min-width: 0; height: 360px; }
     .poisson-chart canvas { max-width: 100%; }
     #poisson-event-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-    #poisson-event-table th, #poisson-event-table td { text-align: left; padding: 8px; border: 1px solid #cbd5e1; }
-    #poisson-event-table th { background: #edf2f7; }
+    #poisson-event-table th, #poisson-event-table td { text-align: left; padding: 8px; border: 1px solid var(--color-input-border); }
+    #poisson-event-table th { background: var(--color-surface-muted); }
     #poisson-event-table caption { text-align: left; font-weight: bold; }
     #poisson-feedback, #poisson-chart-warning { font-weight: bold; }
     .interarrival-chart { position: relative; width: 100%; min-width: 0; height: 360px; margin-top: 16px; }
     .interarrival-chart canvas { max-width: 100%; }
     #interarrival-feedback, #interarrival-density-warning, #interarrival-cdf-warning { font-weight: bold; }
     #arrival-feedback, #arrival-density-warning, #arrival-cdf-warning { font-weight: bold; }
-    #quadratic-input { display: block; width: 100%; min-width: 0; min-height: 180px; padding: 12px; margin: 12px 0; font: inherit; border: 1px solid #cbd5e1; border-radius: 6px; resize: vertical; }
-    #quadratic-example { display: block; width: 100%; min-width: 0; padding: 12px; margin: 12px 0; font: inherit; background: white; border: 1px solid #cbd5e1; border-radius: 6px; }
+    #quadratic-input { display: block; width: 100%; min-width: 0; min-height: 180px; padding: 12px; margin: 12px 0; font: inherit; border: 1px solid var(--color-input-border); border-radius: var(--radius-sm); resize: vertical; }
+    #quadratic-example { display: block; width: 100%; min-width: 0; padding: 12px; margin: 12px 0; font: inherit; background: var(--color-surface); border: 1px solid var(--color-input-border); border-radius: var(--radius-sm); }
     #quadratic-load-example { max-width: 100%; white-space: normal; }
     #quadratic-feedback, #quadratic-chart-warning, #quadratic-equation { font-weight: bold; }
     #quadratic-residual-control { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0; }
     #quadratic-residuals { flex: 0 0 auto; margin-top: 6px; }
     #quadratic-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-    #quadratic-table th, #quadratic-table td { text-align: left; padding: 8px; border: 1px solid #cbd5e1; }
-    #quadratic-table th { background: #edf2f7; }
+    #quadratic-table th, #quadratic-table td { text-align: left; padding: 8px; border: 1px solid var(--color-input-border); }
+    #quadratic-table th { background: var(--color-surface-muted); }
     #quadratic-table caption { text-align: left; font-weight: bold; }
     #comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-    #comparison-table th, #comparison-table td { text-align: left; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px; }
-    #comparison-table th { background: #edf2f7; }
+    #comparison-table th, #comparison-table td { text-align: left; vertical-align: top; border: 1px solid var(--color-input-border); padding: 8px; }
+    #comparison-table th { background: var(--color-surface-muted); }
     #comparison-table caption { text-align: left; font-weight: bold; }
     #comparison-checks { padding-left: 20px; }
     @media (max-width: 600px) {
       #comparison-table, #comparison-table caption, #comparison-body { display: block; width: 100%; }
       #comparison-table thead { display: none; }
-      #comparison-body tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid #cbd5e1; margin: 12px 0; }
+      #comparison-body tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--color-input-border); margin: 12px 0; }
       #comparison-body th, #comparison-body td { display: block; min-width: 0; border: 0; }
       #comparison-body td::before { content: attr(data-label); display: block; font-weight: bold; }
     }
     .scientific-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0; }
     .scientific-table caption { text-align: left; font-weight: bold; }
-    .scientific-table th, .scientific-table td { text-align: left; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px; font-variant-numeric: tabular-nums; }
-    .scientific-table th { background: #edf2f7; }
+    .scientific-table th, .scientific-table td { text-align: left; vertical-align: top; border: 1px solid var(--color-input-border); padding: 8px; font-variant-numeric: tabular-nums; }
+    .scientific-table th { background: var(--color-surface-muted); }
     #scientific-feedback, #scientific-active { font-weight: bold; }
     @media (min-width: 901px) {
       #scientific-regression-table { font-size: 14px; }
@@ -69,7 +66,7 @@
     @media (max-width: 900px) {
       .scientific-table, .scientific-table caption, .scientific-table tbody { display: block; width: 100%; }
       .scientific-table thead { display: none; }
-      .scientific-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #cbd5e1; margin: 12px 0; }
+      .scientific-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--color-input-border); margin: 12px 0; }
       .scientific-table td { display: block; min-width: 0; border: 0; }
       .scientific-table td:first-child { grid-column: 1 / -1; }
       .scientific-table td::before { content: attr(data-label); display: block; font-weight: bold; }
@@ -78,7 +75,7 @@
     @media (max-width: 900px) {
       #quadratic-table, #quadratic-table caption, #quadratic-body { display: block; width: 100%; }
       #quadratic-table thead { display: none; }
-      #quadratic-body tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #cbd5e1; margin: 12px 0; }
+      #quadratic-body tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--color-input-border); margin: 12px 0; }
       #quadratic-body td { display: block; min-width: 0; border: 0; }
       #quadratic-body td:first-child { grid-column: 1 / -1; }
       #quadratic-body td::before { content: attr(data-label); display: block; font-weight: bold; }
@@ -87,20 +84,20 @@
     @media (max-width: 600px) {
       #poisson-event-table, #poisson-event-table caption, #poisson-events-body { display: block; width: 100%; }
       #poisson-event-table thead { display: none; }
-      #poisson-events-body tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid #cbd5e1; margin: 12px 0; }
+      #poisson-events-body tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--color-input-border); margin: 12px 0; }
       #poisson-events-body td { display: block; min-width: 0; border: 0; }
       #poisson-events-body td::before { content: attr(data-label); display: block; font-weight: bold; }
     }
   </style>
 </head>
-<body>
+<body class="homework-page">
   <header>
+    <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 9 — Poisson Processes &amp; Quadratic Regression</h1>
-    <p>Statistics for Cybersecurity</p>
     <p>Step 8 of 8 — Completed</p>
+    <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
-    <a class="homework-button" href="../index.html">← Back to homepage</a>
 
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>

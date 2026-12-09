@@ -8,28 +8,25 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
   <script src="script.js" defer></script>
   <style>
-    header, main { overflow-wrap: anywhere; }
-    .card { min-width: 0; }
-    .formula { color: #253044; }
     nav ul { padding-left: 20px; }
     .status { max-width: 100%; }
     #dataset-input { display: block; width: 100%; min-width: 0; min-height: 200px; resize: vertical;
-      padding: 12px; margin: 12px 0; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+      padding: 12px; margin: 12px 0; border: 1px solid var(--color-input-border); border-radius: var(--radius-control); font: inherit; }
     .dataset-actions { display: flex; flex-wrap: wrap; gap: 12px; }
     .dataset-actions button { max-width: 100%; white-space: normal; }
     .statistics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
-    .statistics div { min-width: 0; padding: 12px; background: #edf2f7; border-radius: 8px; }
+    .statistics div { min-width: 0; padding: 12px; background: var(--color-surface-muted); border-radius: var(--radius-control); }
     .statistics dt { font-weight: bold; }
     .statistics dd { margin: 0; font-variant-numeric: tabular-nums; }
     .observations { width: 100%; table-layout: fixed; border-collapse: collapse; }
-    .observations th, .observations td { text-align: left; padding: 8px; border: 1px solid #cbd5e1; }
-    .observations th { background: #edf2f7; }
+    .observations th, .observations td { text-align: left; padding: 8px; border: 1px solid var(--color-input-border); }
+    .observations th { background: var(--color-surface-muted); }
     .observations caption { text-align: left; font-weight: bold; margin-bottom: 12px; }
     .scatter-container { position: relative; height: 340px; width: 100%; min-width: 0; }
     .scatter-container canvas { display: block; max-width: 100%; }
     #dataset-feedback, #chart-warning { font-weight: bold; }
     #pearson-example { display: block; width: 100%; min-width: 0; max-width: 100%;
-      margin: 12px 0; padding: 12px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; background: white; }
+      margin: 12px 0; padding: 12px; font: inherit; border: 1px solid var(--color-input-border); border-radius: var(--radius-control); background: var(--color-surface); }
     #load-example { max-width: 100%; white-space: normal; }
     #active-dataset-source { font-weight: bold; }
     #identity-results dd { font-size: 0.95rem; }
@@ -40,7 +37,7 @@
       .regression-predictions, .regression-predictions caption, .regression-predictions tbody { display: block; width: 100%; }
       .regression-predictions thead { display: none; }
       .regression-predictions tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-        border: 1px solid #cbd5e1; margin-bottom: 12px; }
+        border: 1px solid var(--color-input-border); margin-bottom: 12px; }
       .regression-predictions td { display: block; min-width: 0; border: 0; }
       .regression-predictions td:first-child { grid-column: 1 / -1; }
       .regression-predictions td::before { content: attr(data-label); display: block; font-weight: bold; }
@@ -50,14 +47,14 @@
     }
   </style>
 </head>
-<body>
+<body class="homework-page">
   <header>
+    <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 8 — Correlation &amp; Linear Regression</h1>
-    <p>Statistics for Cybersecurity</p>
     <p>Step 8 of 8 — Completed</p>
+    <a href="../index.html" class="homework-button">← Back to homepage</a>
   </header>
   <main>
-    <a href="../index.html" class="homework-button">← Back to homepage</a>
 
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>

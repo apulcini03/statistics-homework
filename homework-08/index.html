@@ -8,22 +8,19 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
   <script src="script.js" defer></script>
   <style>
-    /* Page-local layout keeps the shared stylesheet and earlier homework unchanged. */
-    header, main { overflow-wrap: anywhere; }
-    .card { min-width: 0; }
+    /* Experiment-specific geometry and responsive table layouts. */
     .comparison { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .comparison th, .comparison td {
-      border: 1px solid #cbd5e1; padding: 10px; text-align: left; vertical-align: top;
+      border: 1px solid var(--color-input-border); padding: 10px; text-align: left; vertical-align: top;
     }
-    .comparison th { background: #edf2f7; }
+    .comparison th { background: var(--color-surface-muted); }
     .comparison caption { text-align: left; margin-bottom: 12px; font-weight: bold; }
-    .formula { color: #253044; }
     .future-component { min-width: 0; }
     #convergence-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 16px; }
     #convergence-form label { display: block; font-weight: bold; }
     #convergence-form input, #convergence-form select {
       display: block; width: 100%; min-width: 0; max-width: none;
-      margin: 8px 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit;
+      margin: 8px 0; padding: 10px; border: 1px solid var(--color-input-border); border-radius: var(--radius-control); font: inherit;
     }
     .simulation-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .simulation-actions, #simulation-limits { grid-column: 1 / -1; }
@@ -36,36 +33,36 @@
     #means-form label, #clt-n-label { display: block; font-weight: bold; }
     #means-form input, #means-form select, #clt-n {
       display: block; width: 100%; min-width: 0; max-width: none; margin: 8px 0;
-      padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit;
+      padding: 10px; border: 1px solid var(--color-input-border); border-radius: var(--radius-control); font: inherit;
     }
     #means-limits { grid-column: 1 / -1; }
     .means-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
-    .means-table th, .means-table td { padding: 6px 3px; border: 1px solid #cbd5e1; text-align: left; vertical-align: top; }
-    .means-table th { background: #edf2f7; }
+    .means-table th, .means-table td { padding: 6px 3px; border: 1px solid var(--color-input-border); text-align: left; vertical-align: top; }
+    .means-table th { background: var(--color-surface-muted); }
     .means-table caption { text-align: left; font-weight: bold; margin: 12px 0; }
     #means-feedback { font-weight: bold; }
     .event-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 16px; }
     .event-form label { display: block; font-weight: bold; }
     .event-form input {
       display: block; width: 100%; min-width: 0; max-width: none; margin: 8px 0;
-      padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit;
+      padding: 10px; border: 1px solid var(--color-input-border); border-radius: var(--radius-control); font: inherit;
     }
     .event-results dt { font-weight: bold; }
     .event-results dd { margin: 0 0 12px; }
     #conditional-visual meter { display: block; width: 100%; height: 20px; }
     #beta-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    #beta-table th, #beta-table td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
-    #beta-table th { background: #edf2f7; }
+    #beta-table th, #beta-table td { border: 1px solid var(--color-input-border); padding: 8px; text-align: left; vertical-align: top; }
+    #beta-table th { background: var(--color-surface-muted); }
     #beta-table caption { text-align: left; margin: 12px 0; font-weight: bold; }
-    .experiment-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.8rem; }
-    .experiment-table th, .experiment-table td { border: 1px solid #cbd5e1; padding: 6px 4px; text-align: left; vertical-align: top; }
-    .experiment-table th { background: #edf2f7; }
+    .experiment-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--text-caption); }
+    .experiment-table th, .experiment-table td { border: 1px solid var(--color-input-border); padding: 6px 4px; text-align: left; vertical-align: top; }
+    .experiment-table th { background: var(--color-surface-muted); }
     .experiment-table caption { text-align: left; font-weight: bold; margin: 12px 0; }
     #bayes-scenario { width: 100%; min-width: 0; padding: 10px; margin: 10px 0; font: inherit; }
     @media (max-width: 900px) {
       .experiment-table, .experiment-table caption, .experiment-table tbody { display: block; width: 100%; }
       .experiment-table thead { display: none; }
-      .experiment-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #cbd5e1; margin-bottom: 12px; }
+      .experiment-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--color-input-border); margin-bottom: 12px; }
       .experiment-table td, .experiment-table tbody th { display: block; min-width: 0; border: 0; padding: 8px; }
       .experiment-table tbody th { grid-column: 1 / -1; }
       .experiment-table td::before { content: attr(data-label); display: block; font-weight: bold; }
@@ -75,7 +72,7 @@
       .means-table thead { display: none; }
       .means-table tbody tr {
         display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-        margin-bottom: 12px; border: 1px solid #cbd5e1;
+        margin-bottom: 12px; border: 1px solid var(--color-input-border);
       }
       .means-table td, .means-table tbody th { display: block; min-width: 0; padding: 8px; border: 0; }
       .means-table tbody th { grid-column: 1 / -1; }
@@ -83,20 +80,20 @@
       .means-table tbody th::before { content: "n = "; }
       #beta-table, #beta-table caption, #beta-table tbody { display: block; width: 100%; }
       #beta-table thead { display: none; }
-      #beta-table tbody tr { display: block; border: 1px solid #cbd5e1; margin-bottom: 12px; }
+      #beta-table tbody tr { display: block; border: 1px solid var(--color-input-border); margin-bottom: 12px; }
       #beta-table td, #beta-table tbody th { display: block; border: 0; }
       #beta-table td::before { content: attr(data-label) ": "; font-weight: bold; }
     }
   </style>
 </head>
-<body>
+<body class="homework-page">
   <header>
+    <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 7 — Modes of Convergence &amp; Bayesian Inference</h1>
-    <p>Statistics for Cybersecurity</p>
     <p>Academic Year 2026/2027</p>
+    <a href="../index.html" class="homework-button">← Back to homepage</a>
   </header>
   <main>
-    <a href="../index.html" class="homework-button">← Back to homepage</a>
 
     <section class="homework-section" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
