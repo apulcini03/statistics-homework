@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="script.js" defer></script>
+</head>
+<body class="homework-page">
+  <header>
+    <p class="site-identity">Statistics for Cybersecurity</p>
+    <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
+    <p>Step 1 of 8 — Theoretical Background</p>
+    <a class="homework-button" href="../index.html">← Back to homepage</a>
+  </header>
+  <main>
+    <section class="card" aria-labelledby="assignment">
+      <h2 id="assignment">Assignment</h2>
+      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete here; simulations, numerical experiments and final empirical conclusions will be developed in later steps.</p>
+      <h3>Exercise 1</h3>
+      <blockquote>Modify the previous simulation to generate (1) Geometric Brownian Motion and (2) Mean-Reverting (Ornstein–Uhlenbeck) processes, and compare their trajectories.</blockquote>
+      <h3>Exercise 2</h3>
+      <blockquote>Show that the Poisson distribution is the limiting distribution of the Multinomial distribution as n to infinity, while keeping lambda fixed.</blockquote>
+      <p>The precise multivariate statement concerns a fixed number of rare categories with fixed parameters λ₁,…,λₖ. The remaining category absorbs the other outcomes; the scalar binomial-to-Poisson limit is a special case.</p>
+      <h3>Exercise 3</h3>
+      <blockquote>Prove Markov's and Chebyshev's inequalities, optionally extending the argument to continuous distributions.</blockquote>
+      <nav aria-label="Page sections">
+        <ol>
+          <li><a href="#stochastic-theory">Theoretical Background</a></li>
+          <li><a href="#gbm-simulation">Geometric Brownian Motion Simulation</a></li>
+          <li><a href="#ou-simulation">Ornstein–Uhlenbeck Simulation</a></li>
+          <li><a href="#trajectory-comparison">Trajectory Comparison</a></li>
+          <li><a href="#poisson-limit">Multinomial-to-Poisson Limit: Proof &amp; Experiment</a></li>
+          <li><a href="#markov-inequality">Markov's Inequality</a></li>
+          <li><a href="#chebyshev-inequality">Chebyshev's Inequality</a></li>
+          <li><a href="#conclusions">Scientific Results &amp; Conclusions</a></li>
+        </ol>
+      </nav>
+    </section>
+
+    <section aria-labelledby="exercise-1">
+      <h2 id="exercise-1">Exercise 1 — Stochastic Processes</h2>
+      <section class="card" aria-labelledby="stochastic-theory">
+        <h3 id="stochastic-theory">1. Theoretical Background</h3>
+        <div id="wiener-background">
+          <h4>Standard Brownian Motion</h4>
+          <p>A standard Wiener process W(t), t ≥ 0, starts at W(0)=0 almost surely, has independent increments over disjoint intervals and has continuous paths almost surely. Its increments are stationary and Gaussian: for 0 ≤ s &lt; t their distribution depends only on t−s.</p>
+          <p class="formula" id="wiener-increment">W(t) − W(s) ~ Normal(0, t−s)</p>
+          <p>Here the second Normal parameter is the variance. On a time grid with Δt &gt; 0, Brownian increments can therefore be represented using independent standard normal variables Zᵢ:</p>
+          <p class="formula" id="brownian-grid">ΔWᵢ = √(Δt) Zᵢ, with Zᵢ i.i.d. Normal(0,1)</p>
+          <p>Each increment is independent of the past Brownian history. The Wiener process supplies the stochastic driving noise in both models below; it is not itself a sequence of independent levels.</p>
+        </div>
+        <div id="gbm-background">
+          <h4>Geometric Brownian Motion — Model</h4>
+          <p>Let S₀ &gt; 0 be deterministic, μ be a real drift parameter and σ ≥ 0 be the volatility. Geometric Brownian motion (GBM) solves the Itô stochastic differential equation</p>
+          <p class="formula" id="gbm-sde">dS_t = μ S_t dt + σ S_t dW_t</p>
+          <p>The noise is multiplicative: its instantaneous amplitude scales with the current state S_t. The drift μ S_t describes expected local growth, rather than a restoring force toward a fixed positive level.</p>
+          <h4>GBM — Derivation Using Itô's Formula</h4>
+          <div id="gbm-proof">
+            <ol>
+              <li>On a positive interval, apply Itô's formula to f(s)=log(s), where f′(s)=1/s and f″(s)=−1/s². The quadratic variation satisfies d[S]_t=σ²S_t²dt.</li>
+              <li><p class="formula" id="gbm-ito">d(log S_t) = (1/S_t)dS_t − (1/(2S_t²))d[S]_t = (μ−σ²/2)dt + σdW_t</p></li>
+              <li>Integrate from 0 to t and use W₀=0:
+                <p class="formula" id="gbm-log-solution">log S_t − log S₀ = (μ−σ²/2)t + σW_t</p>
+              </li>
+              <li>Exponentiating gives the candidate solution:
+                <p class="formula" id="gbm-solution">S_t = S₀ exp((μ−σ²/2)t + σW_t)</p>
+              </li>
+            </ol>
+            <p id="gbm-positivity-justification">There is no circular assumption of positivity: the exponential candidate is strictly positive at every finite time on every continuous Brownian path. Applying Itô directly to this candidate verifies the stated SDE and initial value. The drift and diffusion coefficients are globally Lipschitz, so uniqueness identifies it with the GBM solution and justifies the logarithmic derivation.</p>
+          </div>
+          <h4>GBM — Distribution and Moments</h4>
+          <p>Since W_t is Normal(0,t), log S_t is Normal(log S₀+(μ−σ²/2)t, σ²t). Thus S_t is lognormal when σ &gt; 0 and t &gt; 0. When σ=0 it is the deterministic path S₀ exp(μt).</p>
+          <p>Using the Gaussian exponential moment E[exp(aW_t)]=exp(a²t/2) gives the first two moments and hence the variance:</p>
+          <p class="formula" id="gbm-mean">E[S_t] = S₀ exp(μt)</p>
+          <p class="formula" id="gbm-second-moment">E[S_t²] = S₀² exp((2μ+σ²)t)</p>
+          <p class="formula" id="gbm-variance">Var(S_t) = S₀² exp(2μt)(exp(σ²t)−1)</p>
+          <p>The drift of S_t is μS_t, while the drift of log S_t is μ−σ²/2. Increasing volatility increases dispersion; with μ fixed it does not change the stated mean. Positivity does not imply growth on every path.</p>
+          <h4>GBM — Exact Grid Transition</h4>
+          <p class="formula" id="gbm-transition">Sᵢ₊₁ = Sᵢ exp((μ−σ²/2)Δt + σ√(Δt)Zᵢ)</p>
+          <p id="gbm-exactness">Independent Zᵢ ~ Normal(0,1) represent the independent Brownian increments. This samples the exact joint law at the grid points, apart from floating-point and random-number approximations; it introduces no Euler–Maruyama discretization error. It does not reconstruct the full continuous path between grid points.</p>
+        </div>
+        <div id="ou-background">
+          <h4>Ornstein–Uhlenbeck — Model and Solution</h4>
+          <p>For θ &gt; 0, equilibrium level m ∈ ℝ, noise intensity σ ≥ 0 and deterministic X₀ ∈ ℝ, the Ornstein–Uhlenbeck (OU) model is</p>
+          <p class="formula" id="ou-sde">dX_t = θ(m−X_t)dt + σdW_t</p>
+          <p>The noise is additive. If X_t &lt; m the drift is positive; if X_t &gt; m the drift is negative. The parameter θ sets the speed of mean reversion.</p>
+          <div id="ou-proof">
+            <p>Set Y_t=X_t−m. Multiplying by the deterministic integrating factor exp(θt), the product rule cancels the drift; there is no quadratic-variation correction for this deterministic factor:</p>
+            <p class="formula" id="ou-integrating-factor">d(exp(θt)(X_t−m)) = σ exp(θt)dW_t</p>
+            <p>Integrate, use the initial value and multiply by exp(−θt):</p>
+            <p class="formula" id="ou-solution">X_t = m + (X₀−m)exp(−θt) + σ∫₀ᵗ exp(−θ(t−s))dW_s</p>
+            <p>The stochastic integral has zero expectation. Its deterministic kernel makes it Gaussian, and Itô's isometry gives its variance:</p>
+            <p class="formula" id="ou-isometry">Var(X_t) = σ²∫₀ᵗ exp(−2θ(t−s))ds = σ²(1−exp(−2θt))/(2θ)</p>
+          </div>
+          <p class="formula" id="ou-mean">E[X_t] = m + (X₀−m)exp(−θt)</p>
+          <p class="formula" id="ou-variance">Var(X_t) = σ²(1−exp(−2θt))/(2θ)</p>
+          <p>At each t &gt; 0, X_t is Gaussian with these moments when σ &gt; 0. It can take negative values and is not lognormal. At σ=0 the solution is deterministic.</p>
+          <p class="formula" id="ou-long-term">E[X_t] → m; Var(X_t) → σ²/(2θ), as t → ∞</p>
+          <p id="ou-stationarity">For σ &gt; 0 the marginal law tends to Normal(m, σ²/(2θ)), the stationary Gaussian law. Deterministic initialization is not stationary at time zero. Stationarity from the start instead requires that initial law, independent of future Brownian increments. Convergence of the marginal law does not mean paths converge almost surely to m: nonzero noise produces continuing fluctuations. For σ=0, paths do tend deterministically to m and the limiting law is a point mass.</p>
+          <h4>OU — Exact Grid Transition</h4>
+          <p>Over one interval, the weighted Brownian integral is a centered Gaussian innovation, independent of the past. Its conditional variance is q(Δt):</p>
+          <p class="formula" id="ou-innovation-variance">q(Δt) = σ²(1−exp(−2θΔt))/(2θ)</p>
+          <p class="formula" id="ou-transition">Xᵢ₊₁ = m + (Xᵢ−m)exp(−θΔt) + σ√((1−exp(−2θΔt))/(2θ))Zᵢ</p>
+          <p id="ou-exactness">The Zᵢ are independent Normal(0,1) variables. Both the conditional mean and the innovation variance are exact; replacing this variance with σ²Δt would generally give an approximation. Euler–Maruyama is not the reference transition here. At σ=0 the random term vanishes.</p>
+        </div>
+        <p>Background reading: <a href="https://ocw.mit.edu/courses/18-642-topics-in-mathematics-with-applications-in-finance-fall-2024/pages/week-14/">MIT OpenCourseWare — stochastic calculus and SDEs</a>.</p>
+      </section>
+      <section class="card" aria-labelledby="gbm-simulation" data-implementation="pending">
+        <h3 id="gbm-simulation">2. Geometric Brownian Motion Simulation</h3>
+        <p><strong>Not yet implemented.</strong> A later step will generate reproducible GBM trajectories using the exact grid transition, with explicit parameters and numerical safeguards. No simulated data or computed results are displayed in this step.</p>
+      </section>
+      <section class="card" aria-labelledby="ou-simulation" data-implementation="pending">
+        <h3 id="ou-simulation">3. Ornstein–Uhlenbeck Simulation</h3>
+        <p><strong>Not yet implemented.</strong> A later step will generate reproducible OU trajectories using the exact conditional mean and variance. Controls, generated samples and charts will be added then.</p>
+      </section>
+      <section class="card" aria-labelledby="trajectory-comparison">
+        <h3 id="trajectory-comparison">4. Trajectory Comparison</h3>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="GBM and OU theoretical comparison">
+          <table class="crypto-comparison-table">
+            <caption>Theoretical properties for deterministic initial states</caption>
+            <thead><tr><th scope="col">Property</th><th scope="col">GBM</th><th scope="col">OU</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Stochastic equation</th><td>Multiplicative noise</td><td>Additive noise</td></tr>
+              <tr><th scope="row">Drift</th><td>μS</td><td>θ(m−X)</td></tr>
+              <tr><th scope="row">State space</th><td>Positive for S₀ &gt; 0</td><td>Real-valued</td></tr>
+              <tr><th scope="row">Distribution</th><td>Lognormal at t &gt; 0 if σ &gt; 0</td><td>Gaussian at t &gt; 0 if σ &gt; 0</td></tr>
+              <tr><th scope="row">Mean reversion</th><td>Not generally</td><td>Yes, for θ &gt; 0</td></tr>
+              <tr><th scope="row">Long-term behavior</th><td>Depends on parameters</td><td>Approaches a stationary Gaussian regime for σ &gt; 0; a point mass for σ=0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>GBM does not generally return to an equilibrium level; OU tends to fluctuate around m when noise is nonzero. Their physical scales can differ. A single trajectory cannot establish ensemble means, variances or limiting laws.</p>
+        <p>Future comparisons must specify parameters, initial states, a common time grid and whether noise is coupled across models. Sharing a grid alone neither equates their scales nor specifies a coupling of their Gaussian innovations.</p>
+        <p data-implementation="pending"><strong>Empirical comparison not yet implemented.</strong> The table above is theoretical; no trajectory experiment has been run.</p>
+      </section>
+    </section>
+
+    <section aria-labelledby="exercise-2">
+      <h2 id="exercise-2">Exercise 2 — Poisson Limit</h2>
+      <section class="card" aria-labelledby="poisson-limit">
+        <h3 id="poisson-limit">5. Multinomial-to-Poisson Limit: Proof &amp; Experiment</h3>
+        <div id="multinomial-definition">
+          <h4>Multinomial Counts</h4>
+          <p>The multinomial distribution generalizes the binomial distribution to several categories in n independent trials. Each trial falls in exactly one category. For integer n ≥ 0, fixed integer k ≥ 1 and pᵢ ≥ 0:</p>
+          <p class="formula" id="multinomial-model">(N₀,N₁,…,Nₖ) ~ Multinomial(n; p₀,p₁,…,pₖ), with Σ[i=0,…,k]pᵢ = 1 and Σ[i=0,…,k]Nᵢ = n</p>
+          <p class="formula" id="multinomial-pmf">P(N₀=n₀,…,Nₖ=nₖ) = n!/(n₀!⋯nₖ!) ∏[i=0,…,k]pᵢ^nᵢ</p>
+          <p>The counts nᵢ must be nonnegative integers summing to n; otherwise the probability is zero. Use 0!=1 and the convention 0^0=1 for zero-probability categories with zero count.</p>
+        </div>
+        <div id="rare-event-regime">
+          <h4>Fixed Rare-Event Parameters</h4>
+          <p>Keep k and λ₁,…,λₖ &gt; 0 fixed as n → ∞. Set Λ=λ₁+⋯+λₖ. For integer n ≥ Λ the category probabilities are valid:</p>
+          <p class="formula" id="rare-probabilities">pᵢ = λᵢ/n for i=1,…,k; p₀ = 1−Λ/n</p>
+          <p>Category 0 collects all remaining outcomes. We study only the rare-count vector (N₁,…,Nₖ), not a scalar multinomial random variable or a finite Poisson limit for the residual count N₀.</p>
+        </div>
+        <div id="joint-limit-proof">
+          <h4>Proof of the Joint Limit</h4>
+          <p>Fix nonnegative integers j₁,…,jₖ independently of n, and let J=j₁+⋯+jₖ. For sufficiently large n &gt; Λ with n ≥ J, the remaining count is N₀=n−J. Substitution in the multinomial mass function gives</p>
+          <p class="formula" id="joint-probability">P(N₁=j₁,…,Nₖ=jₖ) = n!/((n−J)! ∏jᵢ!) ∏(λᵢ/n)^jᵢ (1−Λ/n)^(n−J)</p>
+          <p>Collect the n powers from the rare-category factors:</p>
+          <p class="formula" id="joint-rearranged">P(N₁=j₁,…,Nₖ=jₖ) = [n!/((n−J)! n^J)] ∏(λᵢ^jᵢ/jᵢ!) (1−Λ/n)^(n−J)</p>
+          <p>Because J is fixed, the factorial ratio is a finite product; its empty-product value is 1 when J=0:</p>
+          <p class="formula" id="factorial-limit">n!/((n−J)! n^J) = ∏[r=0,…,J−1](1−r/n) → 1</p>
+          <p>For the residual factor, take logarithms. Since log(1−Λ/n)=−Λ/n+O(n⁻²), its logarithm tends to −Λ:</p>
+          <p class="formula" id="residual-limit">(n−J)log(1−Λ/n) → −Λ; (1−Λ/n)^(n−J) → exp(−Λ)</p>
+          <p>Combining the two limits and using exp(−Λ)=∏exp(−λᵢ) yields</p>
+          <p class="formula" id="joint-poisson-limit">P(N₁=j₁,…,Nₖ=jₖ) → ∏[i=1,…,k][exp(−λᵢ)λᵢ^jᵢ/jᵢ!]</p>
+          <p id="joint-convergence-justification">The right side is a product of Poisson mass functions and sums to 1 over the nonnegative integer lattice. Pointwise convergence of these masses implies convergence in distribution: choose a finite box carrying arbitrarily nearly all limiting mass; convergence of its finite sum bounds the mass outside it and prevents escape of probability. Thus (N₁,…,Nₖ) converges to independent Poisson(λᵢ) variables.</p>
+          <p id="finite-dependence">At finite n the category counts are dependent because each trial belongs to one category and the total is fixed. For distinct rare categories, Cov(Nᵢ,Nⱼ)=−λᵢλⱼ/n. This covariance tends to zero, but independence in the limit is established by the factorization of the full joint mass function, not by vanishing covariance alone.</p>
+        </div>
+        <div id="binomial-marginal">
+          <h4>Single Rare Category — Binomial Marginal</h4>
+          <p>For any one rare category the other outcomes can be grouped together. Its exact marginal distribution is binomial, and the same fixed-count argument gives</p>
+          <p class="formula" id="binomial-model">N₁ ~ Binomial(n, λ₁/n)</p>
+          <p class="formula" id="binomial-poisson-limit">P(N₁=j) = [n!/(j!(n−j)!)](λ₁/n)^j(1−λ₁/n)^(n−j) → exp(−λ₁)λ₁^j/j!</p>
+          <p>Here j is any fixed nonnegative integer. Writing λ=λ₁ recovers Poisson(λ). This scalar marginal result is consistent with, but does not replace, the multivariate proof above.</p>
+        </div>
+        <div id="poisson-experiment-plan" data-implementation="pending">
+          <h4>Future Numerical Experiment</h4>
+          <p><strong>Not yet implemented.</strong> Later work will compare finite-n multinomial joint probabilities, binomial marginal probabilities and theoretical Poisson probabilities while increasing n and keeping all λᵢ fixed. Both a single rare category and multiple rare categories will be examined. No numerical probabilities, sampled counts or convergence graphs are computed here.</p>
+        </div>
+      </section>
+    </section>
+
+    <section aria-labelledby="exercise-3">
+      <h2 id="exercise-3">Exercise 3 — Probability Inequalities</h2>
+      <section class="card" aria-labelledby="markov-inequality">
+        <h3 id="markov-inequality">6. Markov's Inequality</h3>
+        <p id="markov-assumptions">Let X be a nonnegative random variable almost surely, with finite expectation E[X], and let a &gt; 0. Then</p>
+        <p class="formula" id="markov-statement">P(X ≥ a) ≤ E[X]/a</p>
+        <div id="markov-proof">
+          <h4>Proof by an Indicator Bound</h4>
+          <p>Let 1_{X≥a} be 1 on the event {X≥a} and 0 otherwise. On that event X ≥ a; on its complement X ≥ 0. Therefore the following inequality holds pointwise almost surely:</p>
+          <p class="formula" id="markov-pointwise">X ≥ a 1_{X≥a}</p>
+          <p>Monotonicity and linearity of expectation, together with E[1_A]=P(A), give</p>
+          <p class="formula" id="markov-expectation">E[X] ≥ a E[1_{X≥a}] = a P(X ≥ a)</p>
+          <p>Dividing by the positive number a proves the stated inequality. The proof does not require a density or a particular distribution.</p>
+        </div>
+        <p>Every probability is at most 1, so the useful upper bound is min(1,E[X]/a). If E[X]/a ≥ 1, the Markov bound alone is uninformative. Nonnegativity is essential; the inequality cannot be applied directly to an arbitrary signed variable.</p>
+      </section>
+      <section class="card" aria-labelledby="chebyshev-inequality">
+        <h3 id="chebyshev-inequality">7. Chebyshev's Inequality</h3>
+        <p id="chebyshev-assumptions">Let X have finite mean μ=E[X] and finite variance v=Var(X), and let a &gt; 0. Here μ denotes a mean, independently of its earlier use as the GBM drift parameter.</p>
+        <p class="formula" id="chebyshev-statement">P(|X−μ| ≥ a) ≤ Var(X)/a²</p>
+        <div id="chebyshev-proof">
+          <h4>Proof by Applying Markov</h4>
+          <p>Define the nonnegative variable Y=(X−μ)². Its expectation is E[Y]=Var(X), which is finite, so Markov applies at the positive threshold a²:</p>
+          <p class="formula" id="chebyshev-markov">P(Y ≥ a²) ≤ E[Y]/a² = Var(X)/a²</p>
+          <p class="formula" id="chebyshev-events">{Y ≥ a²} = {|X−μ| ≥ a}</p>
+          <p>Substituting this equality of events proves Chebyshev's inequality.</p>
+        </div>
+        <p>Writing σ=√Var(X), for σ &gt; 0 and c &gt; 0 set a=cσ to obtain</p>
+        <p class="formula" id="chebyshev-standardized">P(|X−μ| ≥ cσ) ≤ 1/c²</p>
+        <p id="chebyshev-degenerate">If σ=0, then X=μ almost surely and P(|X−μ|≥a)=0 for every a &gt; 0. The standardized formula above is not applicable: cσ=0 is not a positive threshold, and the event {|X−μ|≥0} has probability 1. As with Markov, bounds exceeding 1 add no information beyond the universal probability bound.</p>
+        <div id="continuous-extension">
+          <h4>Optional Extension — Continuous Distributions</h4>
+          <p>These are the same general inequalities expressed through a density, rather than different results. Suppose first that X ≥ 0 has density f_X and finite expectation. With a &gt; 0 and nonnegative integrands, restrict the integral to x ≥ a and use x ≥ a there:</p>
+          <p class="formula" id="continuous-markov">E[X] = ∫₀^∞ x f_X(x)dx ≥ ∫ₐ^∞ x f_X(x)dx ≥ a∫ₐ^∞ f_X(x)dx = a P(X ≥ a)</p>
+          <p>For a real-valued X with density, finite mean μ and finite variance, restrict the variance integral to the tail region. On that region (x−μ)² ≥ a²:</p>
+          <p class="formula" id="continuous-chebyshev">Var(X) = ∫_ℝ (x−μ)²f_X(x)dx ≥ ∫_{|x−μ|≥a}(x−μ)²f_X(x)dx ≥ a² P(|X−μ| ≥ a)</p>
+          <p>Division by a or a² gives Markov or Chebyshev respectively. The moment assumptions are unchanged. The indicator proofs also cover discrete and mixed laws without requiring densities.</p>
+        </div>
+        <div id="inequality-connections">
+          <h4>Connection to the Other Exercises</h4>
+          <p>Markov needs nonnegativity and an expectation; Chebyshev also uses a variance. Both provide upper probability bounds from moments without requiring the full distribution, and both can be conservative. A Poisson count is nonnegative, whereas an OU marginal may be negative: for a signed variable, Markov can instead be applied to a suitable nonnegative transformation, as in the Chebyshev proof. No numerical bounds are evaluated in this step.</p>
+        </div>
+      </section>
+    </section>
+
+    <section class="card" aria-labelledby="conclusions" data-implementation="pending">
+      <h2 id="conclusions">8. Scientific Results &amp; Conclusions</h2>
+      <p><strong>Not yet implemented.</strong> Theoretical proofs are complete in the sections above. This final section will integrate the future stochastic-process simulations, finite-n Poisson-limit experiments and probability-bound comparisons. No empirical findings or numerical conclusions are claimed at this stage.</p>
+    </section>
+  </main>
+  <footer>Statistics — HW 10: Stochastic Processes, Poisson Limit &amp; Probability Inequalities</footer>
+</body>
+</html>
