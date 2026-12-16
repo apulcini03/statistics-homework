@@ -250,17 +250,314 @@ const StochasticProcessesHW10 = (() => {
   }
   function cancelGBMSimulation(){revision++;return lastGBMResult;}
   function resetGBMSimulation(options){return runGBMSimulationAsync(defaults,options);}
-  return Object.freeze({academicHomework:10,step:2,totalSteps:8,limits,defaults,NumericalError,
+  const ouDefaults = Object.freeze({initialValue:5,meanReversion:1.5,equilibrium:0,volatility:1,horizon:5,steps:500,pathCount:1000,seed:42});
+  const ouLimits = Object.freeze({maxStateMagnitude:1e100,minMeanReversion:1e-8,maxMeanReversion:1e6,maxVolatility:1e100});
+  function ouCore(initialValue,meanReversion,equilibrium,volatility){
+    finite(initialValue,'Initial value');positive(meanReversion,'Mean-reversion speed');finite(equilibrium,'Equilibrium');
+    finite(volatility,'Noise intensity');if(volatility<0)invalid('Noise intensity must be nonnegative.');
+    normal(initialValue,'Initial value',true);normal(equilibrium,'Equilibrium',true);
+  }
+  /** OU parameter validation shares GBM's time-grid, workload and uint32 seed limits. */
+  function validateOUParameters(p){
+    if(!p||typeof p!=='object')invalid('OU parameters are required.');
+    const {initialValue,meanReversion,equilibrium,volatility,horizon,steps,pathCount,seed}=p;
+    ouCore(initialValue,meanReversion,equilibrium,volatility);positive(horizon,'Time horizon');
+    if(Math.abs(initialValue)>ouLimits.maxStateMagnitude||Math.abs(equilibrium)>ouLimits.maxStateMagnitude)invalid('Initial value and equilibrium must lie between -1e100 and 1e100.');
+    if(meanReversion<ouLimits.minMeanReversion||meanReversion>ouLimits.maxMeanReversion)invalid('Mean-reversion speed must lie between 1e-8 and 1e6.');
+    if(volatility>ouLimits.maxVolatility)invalid('Noise intensity must not exceed 1e100.');
+    if(horizon<limits.minHorizon||horizon>limits.maxHorizon)invalid('Time horizon must lie between 0.000001 and 100.');
+    integer(steps,1,limits.maxSteps,'Time steps');integer(pathCount,1,limits.maxPaths,'Number of paths');integer(seed,0,0xffffffff,'Random seed');
+    if(steps*pathCount>limits.maxTransitions)invalid('Number of paths × time steps must not exceed 1000000.');
+    return Object.freeze({initialValue,meanReversion,equilibrium,volatility,horizon,steps,pathCount,seed});
+  }
+  // Stable convex relaxation: retain tiny changes near t=0 without subtracting nearly equal exponentials.
+  function ouMean(current,theta,equilibrium,time){
+    if(time===0||current===equilibrium)return current;
+    const x=theta*time,decay=Math.exp(-x),relaxation=-Math.expm1(-x),difference=current-equilibrium;
+    if(decay===0&&equilibrium===0&&current!==0)throw new NumericalError('The nonzero OU mean underflows the representable range.');
+    const value=Number.isFinite(difference)
+      ? (relaxation<0.5?current-relaxation*difference:equilibrium+decay*difference)
+      : decay*current+relaxation*equilibrium;
+    return normal(value,'OU conditional mean',true);
+  }
+  // q = sigma² * time * phi(2*theta*time). The small-x branch includes the x->0 limit;
+  // the logarithmic large-x branch avoids squaring sigma or overflowing 2*theta.
+  function ouVariance(theta,volatility,time){
+    if(volatility===0||time===0)return 0;
+    const x=theta*time;
+    const logIntegral=x<0.25
+      ? Math.log(time)+Math.log(x===0?1:-Math.expm1(-2*x)/(2*x))
+      : Math.log(-Math.expm1(-2*x))-Math.LN2-Math.log(theta);
+    return exponential(2*Math.log(volatility)+logIntegral,'OU variance');
+  }
+  function ouCoefficients(theta,volatility,dt){
+    const variance=ouVariance(theta,volatility,dt);
+    return Object.freeze({decay:Math.exp(-theta*dt),variance,standardDeviation:Math.sqrt(variance)});
+  }
+  function ouTransition(current,theta,equilibrium,dt,z,coefficients){
+    const mean=ouMean(current,theta,equilibrium,dt);
+    const noise=product(coefficients.standardDeviation,z,'OU innovation');
+    return normal(mean+noise,'OU process value',true);
+  }
+  /** Pure exact transition with an externally supplied standard-normal draw; signed states are allowed. */
+  function ouExactStep(current,meanReversion,equilibrium,volatility,dt,normalDraw){
+    ouCore(current,meanReversion,equilibrium,volatility);positive(dt,'Time step');normal(dt,'Time step');finite(normalDraw,'Normal draw');
+    return ouTransition(current,meanReversion,equilibrium,dt,normalDraw,ouCoefficients(meanReversion,volatility,dt));
+  }
+  /** Deterministic initial state; finite-time and stationary moments are deliberately distinct. */
+  function ouTheoreticalMoments(initialValue,meanReversion,equilibrium,volatility,time){
+    ouCore(initialValue,meanReversion,equilibrium,volatility);finite(time,'Time');if(time<0)invalid('Time must be nonnegative.');
+    const mean=ouMean(initialValue,meanReversion,equilibrium,time),variance=ouVariance(meanReversion,volatility,time);
+    const stationaryVariance=volatility===0?0:exponential(2*Math.log(volatility)-Math.LN2-Math.log(meanReversion),'OU stationary variance');
+    return Object.freeze({mean,variance,standardDeviation:Math.sqrt(variance),equilibrium,stationaryVariance,
+      stationaryStandardDeviation:Math.sqrt(stationaryVariance),halfLife:normal(Math.LN2/meanReversion,'OU half-life')});
+  }
+  function ouRoundingAllowance(current,theta,equilibrium,dt){
+    const x=theta*dt;
+    return 8*Number.EPSILON*Math.max(Math.abs(current*Math.exp(-x)),Math.abs(equilibrium*(-Math.expm1(-x))));
+  }
+  function ouResolution(p,coefficients){
+    // Eight ulps of the state scale is a conservative operation-roundoff allowance,
+    // not a variance clamp. Reject unresolved stochastic innovations before publishing.
+    const dt=p.horizon/p.steps;
+    const tolerance=ouRoundingAllowance(p.initialValue,p.meanReversion,p.equilibrium,dt);
+    if(p.volatility>0&&coefficients.standardDeviation<=tolerance)throw new NumericalError('OU innovations are below the reliable state rounding resolution.');
+    return tolerance;
+  }
+  function* generateOUPath(p,times,rng,id,coefficients){
+    if(typeof rng!=='function')invalid('A random-number function is required.');
+    const values=[p.initialValue],dt=p.horizon/p.steps;let normalDraws=0;
+    for(let i=1;i<=p.steps;i++){
+      let value;
+      if(p.volatility===0)value=ouMean(p.initialValue,p.meanReversion,p.equilibrium,times[i]);
+      else{
+        const current=values[i-1];
+        if(coefficients.standardDeviation<=ouRoundingAllowance(current,p.meanReversion,p.equilibrium,dt))throw new NumericalError('OU innovations are unresolved at the current state scale.');
+        value=ouTransition(current,p.meanReversion,p.equilibrium,dt,sampleStandardNormal(rng),coefficients);normalDraws++;
+      }
+      values.push(value);if(i%limits.yieldEvery===0)yield;
+    }
+    return Object.freeze({id,parameters:p,times,values:Object.freeze(values),initialValue:p.initialValue,finalValue:values[values.length-1],
+      diagnostics:Object.freeze({scheme:'exact OU transition',normalDraws,uniformDraws:2*normalDraws,conditionalVariance:coefficients.variance,decay:coefficients.decay})});
+  }
+  /** Pure path sampler; uses the same injected-RNG and immutable path conventions as GBM. */
+  function simulateOUPath(initialValue,meanReversion,equilibrium,volatility,horizon,steps,rng){
+    ouCore(initialValue,meanReversion,equilibrium,volatility);
+    const times=grid(horizon,steps),p=Object.freeze({initialValue,meanReversion,equilibrium,volatility,horizon,steps});
+    const coefficients=ouCoefficients(meanReversion,volatility,horizon/steps);ouResolution(p,coefficients);
+    return drain(generateOUPath(p,times,rng,rng?.streamId??0,coefficients));
+  }
+  function signedMean(values){
+    let scale=0;for(const value of values)scale=Math.max(scale,Math.abs(value));if(scale===0)return 0;
+    const total=accumulator(),anchor=values[0];
+    let minimum=anchor,maximum=anchor;for(const value of values){minimum=Math.min(minimum,value);maximum=Math.max(maximum,value);}
+    if(maximum-minimum<=scale){
+      for(const value of values)total.add((value-anchor)/scale);
+      return normal(anchor+scale*(total.value/values.length),'OU empirical mean',true);
+    }
+    for(const value of values)total.add(value/scale-anchor/scale);
+    return normal(scale*(anchor/scale+total.value/values.length),'OU empirical mean',true);
+  }
+  /** Complete-path validation and signed, scaled sample moments; no partial-path summaries. */
+  function* generateOUSummary(paths,parameters){
+    const p=validateOUParameters(parameters);if(!Array.isArray(paths)||paths.length!==p.pathCount)invalid('Paths must match the declared number of trajectories.');
+    const values=[];let checked=0;
+    for(let id=0;id<paths.length;id++){
+      const path=paths[id];
+      if(!path||path.id!==id||!path.parameters||!Array.isArray(path.values)||!Array.isArray(path.times)||path.values.length!==p.steps+1||path.times.length!==p.steps+1)invalid('Incomplete or inconsistent OU trajectory.');
+      for(let i=0;i<path.values.length;i++){
+        finite(path.values[i],'OU path value');normal(path.values[i],'OU path value',true);
+        if(path.times[i] !== (i===p.steps?p.horizon:i*(p.horizon/p.steps)))invalid('OU trajectory time grid is inconsistent.');
+        if(++checked%limits.yieldEvery===0)yield;
+      }
+      if(path.initialValue!==p.initialValue||path.values[0]!==p.initialValue||path.finalValue!==path.values[p.steps])invalid('OU trajectory endpoints are inconsistent.');
+      for(const key of ['initialValue','meanReversion','equilibrium','volatility','horizon','steps'])if(path.parameters[key]!==p[key])invalid('OU trajectory parameters are inconsistent.');
+      for(const key of ['seed','pathCount'])if(path.parameters[key]!==undefined&&path.parameters[key]!==p[key])invalid('OU trajectory metadata are inconsistent.');
+      values.push(path.finalValue);
+    }
+    const mean=signedMean(values);let minimum=values[0],maximum=values[0],scale=0;
+    for(const value of values){minimum=Math.min(minimum,value);maximum=Math.max(maximum,value);scale=Math.max(scale,Math.abs(value));}
+    let variance=null,standardDeviation=null;
+    if(values.length>1){
+      const squares=accumulator();if(scale!==0)for(const value of values){const difference=value-mean,residual=Number.isFinite(difference)?difference/scale:value/scale-mean/scale;squares.add(product(residual,residual,'OU scaled squared residual'));}
+      variance=squares.value===0?0:exponential(2*Math.log(scale)+Math.log(squares.value/(values.length-1)),'OU sample variance');standardDeviation=Math.sqrt(variance);
+    }
+    const theory=ouTheoreticalMoments(p.initialValue,p.meanReversion,p.equilibrium,p.volatility,p.horizon);
+    return Object.freeze({pathCount:values.length,mean,variance,standardDeviation,minimum,maximum,
+      theoreticalMean:theory.mean,theoreticalVariance:theory.variance,theoreticalStandardDeviation:theory.standardDeviation,
+      equilibrium:p.equilibrium,stationaryVariance:theory.stationaryVariance,stationaryStandardDeviation:theory.stationaryStandardDeviation,halfLife:theory.halfLife,
+      meanError:normal(mean-theory.mean,'OU mean error',true),varianceError:variance===null?null:normal(variance-theory.variance,'OU variance error',true),
+      varianceConvention:'sample (M-1)',varianceStatus:variance===null?'Undefined':'Defined'});
+  }
+  const summarizeOUEnsemble=(paths,parameters)=>drain(generateOUSummary(paths,parameters));
+  function* generateOUEnsemble(parameters){
+    const p=validateOUParameters(parameters),times=grid(p.horizon,p.steps),paths=[];
+    ouTheoreticalMoments(p.initialValue,p.meanReversion,p.equilibrium,p.volatility,p.horizon);
+    const coefficients=ouCoefficients(p.meanReversion,p.volatility,p.horizon/p.steps),roundingAllowance=ouResolution(p,coefficients);
+    for(let id=0;id<p.pathCount;id++){
+      paths.push(yield* generateOUPath(p,times,createSeededRandom(p.seed,id),id,coefficients));
+      if((id+1)%Math.max(1,Math.floor(limits.yieldEvery/p.steps))===0)yield;
+    }
+    yield;
+    const summary=yield* generateOUSummary(paths,p),empiricalMeans=[],theoreticalMeans=[];
+    for(let i=0;i<=p.steps;i++){
+      empiricalMeans.push(signedMean(paths.map(path=>path.values[i])));theoreticalMeans.push(ouMean(p.initialValue,p.meanReversion,p.equilibrium,times[i]));
+      if((i+1)%Math.max(1,Math.floor(limits.yieldEvery/p.pathCount))===0)yield;
+    }
+    const displayedPathCount=Math.min(limits.chartPaths,p.pathCount,Math.max(1,Math.floor(limits.chartPathPoints/(p.steps+1)))),series=[];
+    for(let id=0;id<displayedPathCount;id++)series.push(Object.freeze({label:`Path ${id+1}`,role:'path',pathId:id,data:Object.freeze(times.map((x,i)=>Object.freeze({x,y:paths[id].values[i]})))}));
+    for(const [label,role,values]of [['Theoretical mean','theory',theoreticalMeans],['Empirical mean (all paths)','empirical',empiricalMeans],['Equilibrium m','equilibrium',times.map(()=>p.equilibrium)]]){
+      series.push(Object.freeze({label,role,data:Object.freeze(times.map((x,i)=>Object.freeze({x,y:values[i]})))}));
+    }
+    return Object.freeze({status:'Valid',complete:true,parameters:p,times,paths:Object.freeze(paths),summary,empiricalMeans:Object.freeze(empiricalMeans),
+      theoreticalMeans:Object.freeze(theoreticalMeans),displayedPathCount,chartSeries:Object.freeze(series),diagnostics:Object.freeze({scheme:'exact OU transition',normalDraws:p.volatility===0?0:p.steps*p.pathCount,roundingAllowance,conditionalVariance:coefficients.variance,decay:coefficients.decay})});
+  }
+  /** Pure synchronous sampler; independent of both application state transactions. */
+  const simulateOUEnsemble=parameters=>drain(generateOUEnsemble(parameters));
+  let lastOUResult=null,ouRevision=0;
+  /** OU-only atomic transaction; shares the yielding protocol, never GBM's revision or state. */
+  async function runOUSimulationAsync(parameters,options={}){
+    const token=++ouRevision,generator=generateOUEnsemble(parameters),schedule=options.yieldControl||(()=>new Promise(resolve=>setTimeout(resolve,0)));
+    const check=()=>{if(token!==ouRevision||options.isCancelled?.())throw abortError();};let step;
+    do{check();step=generator.next();if(!step.done)await schedule();}while(!step.done);
+    check();lastOUResult=step.value;return step.value;
+  }
+  function cancelOUSimulation(){ouRevision++;return lastOUResult;}
+  function resetOUSimulation(options){return runOUSimulationAsync(ouDefaults,options);}
+
+  const comparisonLimits=Object.freeze({maxTransitions:limits.maxTransitions,maxDisplayedPairs:5,maxIndividualChartPoints:2*(limits.maxSteps+1)});
+  const comparisonDefaults=Object.freeze({horizon:5,steps:500,pathCount:200,seed:42,
+    gbm:Object.freeze({initialValue:100,drift:0.05,volatility:0.2}),
+    ou:Object.freeze({initialValue:5,meanReversion:1.5,equilibrium:0,volatility:1})});
+  const comparisonConfigurations=Object.freeze({default:comparisonDefaults,
+    faster:Object.freeze({...comparisonDefaults,ou:Object.freeze({...comparisonDefaults.ou,meanReversion:3})})});
+  /** Validate both model parameter sets and the COMBINED cost, 2*M*N <= maxTransitions. */
+  function validateComparisonParameters(parameters){
+    if(!parameters||typeof parameters!=='object'||!parameters.gbm||!parameters.ou)invalid('Common, GBM and OU parameters are required.');
+    const {horizon,steps,pathCount,seed}=parameters,common={horizon,steps,pathCount,seed};
+    const g=validateGBMParameters({...parameters.gbm,...common}),o=validateOUParameters({...parameters.ou,...common});
+    if(2*steps*pathCount>limits.maxTransitions)invalid('The combined GBM and OU workload, 2 × paired paths × time steps, must not exceed 1000000 transitions.');
+    return Object.freeze({...common,gbm:Object.freeze({initialValue:g.initialValue,drift:g.drift,volatility:g.volatility}),
+      ou:Object.freeze({initialValue:o.initialValue,meanReversion:o.meanReversion,equilibrium:o.equilibrium,volatility:o.volatility})});
+  }
+  function comparisonModelParameters(p,kind){return Object.freeze({...p[kind],horizon:p.horizon,steps:p.steps,pathCount:p.pathCount,seed:p.seed});}
+  /** Exact marginal moments; shared random inputs do not change either marginal law. */
+  function compareTheoreticalMoments(parameters,time){
+    const p=validateComparisonParameters(parameters);finite(time,'Time');if(time<0)invalid('Time must be nonnegative.');
+    const g=p.gbm,o=p.ou;
+    return Object.freeze({time,gbm:gbmTheoreticalMoments(g.initialValue,g.drift,g.volatility,time),
+      ou:ouTheoreticalMoments(o.initialValue,o.meanReversion,o.equilibrium,o.volatility,time)});
+  }
+  function comparisonShape(result){
+    if(!result||result.complete!==true)invalid('A complete paired simulation is required.');
+    const p=validateComparisonParameters(result.parameters);
+    if(!Array.isArray(result.times)||result.times.length!==p.steps+1||!Array.isArray(result.pairs)||result.pairs.length!==p.pathCount)invalid('Incomplete paired trajectories.');
+    for(let i=0;i<result.times.length;i++)if(result.times[i] !== (i===p.steps?p.horizon:i*(p.horizon/p.steps)))invalid('The comparison grid is inconsistent.');
+    for(let id=0;id<result.pairs.length;id++){
+      const pair=result.pairs[id];if(!pair||pair.id!==id||!Array.isArray(pair.normals)||pair.normals.length!==p.steps)invalid('Incomplete or inconsistent paired innovations.');
+      for(const kind of ['gbm','ou']){
+        const path=pair[kind];if(!path||path.id!==id||!Array.isArray(path.values)||path.values.length!==p.steps+1||!Array.isArray(path.times)||path.times.length!==p.steps+1)invalid('Incomplete paired path.');
+      }
+    }
+    return p;
+  }
+  function* generateComparisonSummary(result){
+    const p=comparisonShape(result);let checked=0;
+    for(const pair of result.pairs)for(const z of pair.normals){finite(z,'Paired normal draw');if(++checked%limits.yieldEvery===0)yield;}
+    const g=yield* generateSummary(result.pairs.map(pair=>pair.gbm),comparisonModelParameters(p,'gbm'));
+    const o=yield* generateOUSummary(result.pairs.map(pair=>pair.ou),comparisonModelParameters(p,'ou'));
+    return Object.freeze({gbm:Object.freeze({...g,initialValue:p.gbm.initialValue}),ou:Object.freeze({...o,initialValue:p.ou.initialValue})});
+  }
+  /** Reuse the original model summaries, including their M-1 convention and M=1 nulls. */
+  const summarizeGBMOUComparison=result=>drain(generateComparisonSummary(result));
+  function* generateComparisonSeries(result){
+    const p=comparisonShape(result),means={gbm:[],ou:[]},theory={gbm:[],ou:[]};
+    for(let i=0;i<=p.steps;i++){
+      const g=[],o=[];
+      for(const pair of result.pairs){
+        if(pair.gbm.times[i]!==result.times[i]||pair.ou.times[i]!==result.times[i])invalid('A paired path uses an inconsistent grid.');
+        positive(pair.gbm.values[i],'GBM path value');normal(pair.gbm.values[i],'GBM path value');finite(pair.ou.values[i],'OU path value');normal(pair.ou.values[i],'OU path value',true);g.push(pair.gbm.values[i]);o.push(pair.ou.values[i]);
+      }
+      means.gbm.push(meanOf(g));means.ou.push(signedMean(o));
+      const moments=compareTheoreticalMoments(p,result.times[i]);theory.gbm.push(moments.gbm.mean);theory.ou.push(moments.ou.mean);
+      if((i+1)%Math.max(1,Math.floor(limits.yieldEvery/p.pathCount))===0)yield;
+    }
+    // Limit only the displayed pairs. Every point of each selected path is retained.
+    const displayedPairCount=Math.min(comparisonLimits.maxDisplayedPairs,p.pathCount,Math.max(1,Math.floor(comparisonLimits.maxIndividualChartPoints/(2*(p.steps+1)))));
+    const series={gbm:[],ou:[]};
+    for(const kind of ['gbm','ou']){
+      for(let id=0;id<displayedPairCount;id++)series[kind].push(Object.freeze({label:`Pair ${id+1}`,role:'path',pairId:id,
+        data:Object.freeze(result.times.map((x,i)=>Object.freeze({x,y:result.pairs[id][kind].values[i]})))}));
+      for(const [label,role,values]of [['Theoretical mean','theory',theory[kind]],['Empirical mean (all pairs)','empirical',means[kind]]]){
+        series[kind].push(Object.freeze({label,role,data:Object.freeze(result.times.map((x,i)=>Object.freeze({x,y:values[i]})))}));
+      }
+      if(kind==='ou')series.ou.push(Object.freeze({label:'Equilibrium m',role:'equilibrium',data:Object.freeze(result.times.map(x=>Object.freeze({x,y:p.ou.equilibrium})))}));
+      Object.freeze(series[kind]);Object.freeze(means[kind]);Object.freeze(theory[kind]);
+    }
+    const momentRows=Object.freeze([0,0.25,0.5,0.75,1].map(fraction=>compareTheoreticalMoments(p,fraction*p.horizon)));
+    return Object.freeze({gbm:series.gbm,ou:series.ou,displayedPairCount,empiricalMeans:Object.freeze(means),theoreticalMeans:Object.freeze(theory),momentRows});
+  }
+  const buildGBMOUComparisonSeries=result=>drain(generateComparisonSeries(result));
+  function* generatePairedGBMOU(parameters){
+    const p=validateComparisonParameters(parameters),times=grid(p.horizon,p.steps),dt=p.horizon/p.steps;
+    const g=comparisonModelParameters(p,'gbm'),o=comparisonModelParameters(p,'ou'),pairs=[];
+    compareTheoreticalMoments(p,p.horizon);requireSpreadResolution(g.initialValue,g.drift,g.volatility,g.horizon);
+    // Scalar exact-step evaluation needs resolvable innovations at EACH grid step.
+    requireSpreadResolution(g.initialValue,g.drift,g.volatility,dt);
+    const coefficients=ouCoefficients(o.meanReversion,o.volatility,dt);ouResolution(o,coefficients);
+    for(let id=0;id<p.pathCount;id++){
+      const rng=createSeededRandom(p.seed,id),normals=[],gv=[g.initialValue],ov=[o.initialValue];
+      for(let i=1;i<=p.steps;i++){
+        const z=sampleStandardNormal(rng);normals.push(z);
+        if(o.volatility>0&&coefficients.standardDeviation<=ouRoundingAllowance(ov[i-1],o.meanReversion,o.equilibrium,dt))throw new NumericalError('OU innovations are unresolved at the current comparison state scale.');
+        requireSpreadResolution(gv[i-1],g.drift,g.volatility,dt);
+        gv.push(gbmExactStep(gv[i-1],g.drift,g.volatility,dt,z));
+        ov.push(ouExactStep(ov[i-1],o.meanReversion,o.equilibrium,o.volatility,dt,z));
+        if(i%Math.max(1,Math.floor(limits.yieldEvery/2))===0)yield;
+      }
+      const path=(parameters,values)=>Object.freeze({id,parameters,times,values:Object.freeze(values),initialValue:parameters.initialValue,finalValue:values[values.length-1],diagnostics:Object.freeze({scheme:'existing exact one-step API',sharedInnovations:true})});
+      pairs.push(Object.freeze({id,normals:Object.freeze(normals),gbm:path(g,gv),ou:path(o,ov)}));
+      if((id+1)%Math.max(1,Math.floor(limits.yieldEvery/(2*p.steps)))===0)yield;
+    }
+    const raw=Object.freeze({complete:true,parameters:p,times,pairs:Object.freeze(pairs)});yield;
+    const summary=yield* generateComparisonSummary(raw),series=yield* generateComparisonSeries(raw);
+    return Object.freeze({...raw,status:'Valid',summary,series,momentRows:series.momentRows,
+      diagnostics:Object.freeze({coupling:'common random numbers: shared standard-normal grid innovations',normalDraws:p.steps*p.pathCount,uniformDraws:2*p.steps*p.pathCount,transitions:2*p.steps*p.pathCount})});
+  }
+  /** Pure paired sampler: original exact step APIs, one Gaussian per pair/step, no state writes. */
+  const simulatePairedGBMOU=parameters=>drain(generatePairedGBMOU(parameters));
+  let lastComparisonResult=null,comparisonRevision=0;
+  /** Independent yielding transaction; GBM and OU standalone revisions are never touched. */
+  async function runGBMOUComparisonAsync(parameters,options={}){
+    const token=++comparisonRevision,generator=generatePairedGBMOU(parameters),schedule=options.yieldControl||(()=>new Promise(resolve=>setTimeout(resolve,0)));
+    const check=()=>{if(token!==comparisonRevision||options.isCancelled?.())throw abortError();};let step;
+    do{check();step=generator.next();if(!step.done)await schedule();}while(!step.done);
+    check();lastComparisonResult=step.value;return step.value;
+  }
+  function cancelGBMOUComparison(){comparisonRevision++;return lastComparisonResult;}
+  function resetGBMOUComparison(options){return runGBMOUComparisonAsync(comparisonDefaults,options);}
+
+  return Object.freeze({academicHomework:10,step:4,totalSteps:8,limits,defaults,NumericalError,
     validateGBMParameters,createSeededRandom,sampleStandardNormal,gbmExactStep,simulateGBMPath,
     simulateGBMEnsemble,gbmTheoreticalMoments,summarizeGBMEnsemble,runGBMSimulationAsync,cancelGBMSimulation,resetGBMSimulation,
-    get lastGBMResult(){return lastGBMResult;} });
+    ouDefaults,ouLimits,validateOUParameters,ouExactStep,simulateOUPath,simulateOUEnsemble,ouTheoreticalMoments,summarizeOUEnsemble,
+    runOUSimulationAsync,cancelOUSimulation,resetOUSimulation,
+    comparisonLimits,comparisonDefaults,comparisonConfigurations,validateComparisonParameters,simulatePairedGBMOU,summarizeGBMOUComparison,buildGBMOUComparisonSeries,compareTheoreticalMoments,
+    runGBMOUComparisonAsync,cancelGBMOUComparison,resetGBMOUComparison,get lastComparisonResult(){return lastComparisonResult;},
+    get lastOUResult(){return lastOUResult;},get lastGBMResult(){return lastGBMResult;} });
 })();
 
-if(typeof document!=='undefined'&&document.getElementById('gbm-form'))initializeGBMUI();
+if(typeof document!=='undefined'){
+  for(const kind of ['GBM','OU'])if(document.getElementById(kind.toLowerCase()+'-form'))initializeProcessUI(kind);
+}
 
-function initializeGBMUI(){
-  const api=StochasticProcessesHW10,byId=id=>document.getElementById(id);
-  const fields={initialValue:'gbm-initial',drift:'gbm-drift',volatility:'gbm-volatility',horizon:'gbm-horizon',steps:'gbm-steps',pathCount:'gbm-paths',seed:'gbm-seed'};
+// Shared presentation only: each invocation owns its chart, controls and operation token.
+function initializeProcessUI(kind){
+  const api=StochasticProcessesHW10,isOU=kind==='OU',prefix=kind.toLowerCase(),chartId=prefix+'-chart';
+  const byId=id=>document.getElementById(id.replace(/^gbm-/,prefix+'-'));
+  const defaults=isOU?api.ouDefaults:api.defaults,validate=isOU?api.validateOUParameters:api.validateGBMParameters;
+  const runSimulation=isOU?api.runOUSimulationAsync:api.runGBMSimulationAsync,cancelSimulation=isOU?api.cancelOUSimulation:api.cancelGBMSimulation;
+  const fields=isOU?{initialValue:'ou-initial',meanReversion:'ou-theta',equilibrium:'ou-equilibrium',volatility:'ou-volatility',horizon:'ou-horizon',steps:'ou-steps',pathCount:'ou-paths',seed:'ou-seed'}:{initialValue:'gbm-initial',drift:'gbm-drift',volatility:'gbm-volatility',horizon:'gbm-horizon',steps:'gbm-steps',pathCount:'gbm-paths',seed:'gbm-seed'};
   const format=value=>value===null?'Undefined':Number(value.toPrecision(12)).toString();
   let chart=null,token=0,running=false;
   function controls(p){for(const [key,id]of Object.entries(fields))byId(id).value=p[key];}
@@ -268,20 +565,20 @@ function initializeGBMUI(){
   function feedback(status,message){byId('gbm-operation-status').textContent=status;byId('gbm-feedback').textContent=message;}
   function read(){const p={};for(const [key,id]of Object.entries(fields)){
     const text=byId(id).value.trim();if(!text)throw Object.assign(new RangeError('Every parameter needs an explicit numeric value.'),{status:'Invalid'});p[key]=Number(text);
-  }return api.validateGBMParameters(p);}
+  }return validate(p);}
   function chartFor(result){
     byId('gbm-chart-warning').textContent='';
     try{
       chart?.destroy();chart=null;if(typeof Chart==='undefined')throw new Error('Chart.js is unavailable.');
-      Chart.getChart('gbm-chart')?.destroy();
+      Chart.getChart(chartId)?.destroy();
       const datasets=result.chartSeries.map((s,i)=>({label:s.label,data:s.data.map(p=>({...p})),showLine:true,
-        borderColor:s.role==='theory'?'#b42332':s.role==='empirical'?'#253044':`hsl(${i*137.508%360},65%,42%)`,
-        borderWidth:s.role==='path'?1.5:3,borderDash:s.role==='theory'?[7,4]:[],pointRadius:0,pointHitRadius:4,tension:0}));
+        borderColor:s.role==='theory'?'#b42332':s.role==='empirical'?'#253044':s.role==='equilibrium'?'#256d50':`hsl(${i*137.508%360},65%,42%)`,
+        borderWidth:s.role==='path'?1.5:3,borderDash:s.role==='theory'?[7,4]:s.role==='equilibrium'?[3,5]:[],pointRadius:0,pointHitRadius:4,tension:0}));
       chart=new Chart(byId('gbm-chart'),{type:'scatter',data:{datasets},options:{responsive:true,maintainAspectRatio:false,
-        animation:false,parsing:false,normalized:true,plugins:{legend:{position:'top'},title:{display:true,text:'GBM paths and ensemble means'}},
-        scales:{x:{type:'linear',title:{display:true,text:'Time'}},y:{type:'linear',title:{display:true,text:'Process value S_t'}}}}});
+        animation:false,parsing:false,normalized:true,plugins:{legend:{position:'top'},title:{display:true,text:kind+' paths and ensemble means'}},
+        scales:{x:{type:'linear',title:{display:true,text:'Time'}},y:{type:'linear',title:{display:true,text:isOU?'Process value X_t':'Process value S_t'}}}}});
     }catch(error){
-      chart?.destroy();chart=null;if(typeof Chart!=='undefined')Chart.getChart('gbm-chart')?.destroy();
+      chart?.destroy();chart=null;if(typeof Chart!=='undefined')Chart.getChart(chartId)?.destroy();
       byId('gbm-chart-warning').textContent='The chart is unavailable. Simulation results, statistics and tables remain available.';
     }
   }
@@ -291,13 +588,15 @@ function initializeGBMUI(){
     const observations=path.values.slice(0,api.limits.tableRows).map((value,i)=>[i,format(result.times[i]),format(value)]);
     const terminals=result.paths.slice(0,api.limits.terminalRows).map(path=>[path.id+1,format(path.initialValue),format(path.finalValue)]);
     const fragments=[table('gbm-observations-body',observations),table('gbm-terminal-body',terminals)];
-    for(const key of ['pathCount','mean','variance','standardDeviation','minimum','maximum','theoreticalMean','theoreticalVariance','theoreticalStandardDeviation','relativeMeanError','relativeVarianceError'])byId('gbm-stat-'+key).textContent=format(s[key]);
+    for(const [key,value]of Object.entries(s)){const element=byId('gbm-stat-'+key);if(element)element.textContent=format(value);}
     byId('gbm-model-status').textContent=result.status;
-    byId('gbm-active').textContent=`Active synthetic simulation: S₀=${format(p.initialValue)}, μ=${format(p.drift)}, σ=${format(p.volatility)}, T=${format(p.horizon)}, N=${p.steps}, M=${p.pathCount}, seed=${p.seed}.`;
+    byId('gbm-active').textContent=isOU?`Active synthetic simulation: X₀=${format(p.initialValue)}, θ=${format(p.meanReversion)}, m=${format(p.equilibrium)}, σ=${format(p.volatility)}, T=${format(p.horizon)}, N=${p.steps}, M=${p.pathCount}, seed=${p.seed}.`:`Active synthetic simulation: S₀=${format(p.initialValue)}, μ=${format(p.drift)}, σ=${format(p.volatility)}, T=${format(p.horizon)}, N=${p.steps}, M=${p.pathCount}, seed=${p.seed}.`;
     byId('gbm-table-note').textContent=`Showing the first ${observations.length} of ${p.steps+1} grid observations for Path 1. All observations are retained.`;
     byId('gbm-terminal-note').textContent=`Showing the first ${terminals.length} of ${p.pathCount} terminal values. All ${p.pathCount} paths contribute to the statistics and empirical mean.`;
-    byId('gbm-plot-note').textContent=`Showing the first ${result.displayedPathCount} of ${p.pathCount} paths and two ensemble mean curves, with all ${p.steps+1} grid points per curve. The path display budget is 20000 points; the two mean curves are additional. Linear segments connect grid observations for display, not the exact continuous Brownian path between them. No spline interpolation is used.`;
-    byId('gbm-interpretation').textContent=p.volatility===0
+    byId('gbm-plot-note').textContent=`Showing the first ${result.displayedPathCount} of ${p.pathCount} paths and two ensemble mean curves${isOU?' plus the equilibrium level m':''}, with all ${p.steps+1} grid points per curve. The path display budget is 20000 points; the two mean curves are additional. Linear segments connect grid observations for display, not the exact continuous Brownian path between them. No spline interpolation is used.`;
+    byId('gbm-interpretation').textContent=isOU
+      ? (p.volatility===0?'Noise intensity is zero: every trajectory follows the same deterministic exponential relaxation toward m. No random variability is generated. The theoretical variance is zero; sample variance is Undefined for one path.':`OU is mean-reverting with additive noise and signed states. θ=${format(p.meanReversion)} controls relaxation speed; σ=${format(p.volatility)} controls fluctuations. The theoretical mean approaches m and the variance approaches its stationary value. Individual paths continue fluctuating when σ>0; they need not converge to m. Finite ensembles have sampling fluctuations. The half-life describes the mean deviation, not a certain hitting time. This simulation illustrates the formulas; it is not their proof.`)
+      :p.volatility===0
       ? 'Volatility is zero: every path is the deterministic S₀ exp(μt), with no random variability. The sample variance is zero for multiple paths, and Undefined for one path. Relative variance error is Undefined because the theoretical variance is zero.'
       : 'GBM has multiplicative noise and positive states. Drift controls the theoretical mean; volatility controls dispersion. Log-returns over equal intervals are Gaussian in this model. Individual paths can differ substantially from the theoretical mean, and finite ensembles have sampling fluctuations. This simulation illustrates the formulas; it is not their proof.';
     for(const [body,fragment]of fragments)body.replaceChildren(fragment);
@@ -305,7 +604,7 @@ function initializeGBMUI(){
   }
   async function run(p){
     const current=++token;busy(true);feedback('Running','Generating a complete ensemble. Previous results remain visible until the new run succeeds.');
-    try{const result=await api.runGBMSimulationAsync(p);if(current!==token)return;render(result);feedback('Valid','Simulation completed. Statistics and both tables use the same complete ensemble.');}
+    try{const result=await runSimulation(p);if(current!==token)return;render(result);feedback('Valid','Simulation completed. Statistics and both tables use the same complete ensemble.');}
     catch(error){if(current!==token)return;feedback(error.status||'Unavailable',`${error.status||'Unavailable'}: ${error.message} Previous valid results were preserved.`);}
     finally{if(current===token)busy(false);}
   }
@@ -313,11 +612,75 @@ function initializeGBMUI(){
     event.preventDefault();if(running)return;
     try{const p=read();void run(p);}catch(error){feedback(error.status||'Invalid',`${error.status||'Invalid'}: ${error.message} Previous valid results were preserved.`);}
   });
-  byId('gbm-cancel').addEventListener('click',()=>{token++;api.cancelGBMSimulation();busy(false);feedback('Cancelled','Simulation cancelled. Previous valid results were preserved.');});
-  byId('gbm-reset').addEventListener('click',()=>{token++;api.cancelGBMSimulation();controls(api.defaults);void run(api.defaults);});
+  byId('gbm-cancel').addEventListener('click',()=>{token++;cancelSimulation();busy(false);feedback('Cancelled','Simulation cancelled. Previous valid results were preserved.');});
+  byId('gbm-reset').addEventListener('click',()=>{token++;cancelSimulation();controls(defaults);void run(defaults);});
   for(const id of Object.values(fields))byId(id).addEventListener('input',()=>{
-    if(running){token++;api.cancelGBMSimulation();busy(false);feedback('Cancelled','Parameters changed; pending work was cancelled. Displayed results still use the last valid parameters.');}
+    if(running){token++;cancelSimulation();busy(false);feedback('Cancelled','Parameters changed; pending work was cancelled. Displayed results still use the last valid parameters.');}
     else feedback('Pending','Parameter edits are not applied yet. Displayed results still use the last valid parameters.');
   });
-  controls(api.defaults);void run(api.defaults);
+  controls(defaults);void run(defaults);
+}
+
+if(typeof document!=='undefined'&&document.getElementById('comparison-form'))initializeComparisonUI();
+function initializeComparisonUI(){
+  const api=StochasticProcessesHW10,byId=id=>document.getElementById('comparison-'+id),format=value=>value===null?'Undefined':Number(value.toPrecision(12)).toString();
+  const fields={horizon:'horizon',steps:'steps',pathCount:'paths',seed:'seed','gbm.initialValue':'gbm-initial','gbm.drift':'gbm-drift','gbm.volatility':'gbm-volatility',
+    'ou.initialValue':'ou-initial','ou.meanReversion':'ou-theta','ou.equilibrium':'ou-equilibrium','ou.volatility':'ou-volatility'};
+  const metrics=[['Number of paired paths','pathCount'],['Initial value','initialValue'],['Empirical mean at T','mean'],['Theoretical mean at T','theoreticalMean'],
+    ['Sample variance at T (M−1)','variance'],['Theoretical variance at T','theoreticalVariance'],['Sample standard deviation','standardDeviation'],['Theoretical standard deviation','theoreticalStandardDeviation'],
+    ['Minimum terminal value','minimum'],['Maximum terminal value','maximum'],['Equilibrium m','equilibrium'],['Stationary variance','stationaryVariance'],['Mean-deviation half-life','halfLife']];
+  let token=0,running=false;const charts={gbm:null,ou:null};
+  function controls(p){for(const [key,id]of Object.entries(fields)){const parts=key.split('.');byId(id).value=parts.length===1?p[key]:p[parts[0]][parts[1]];}}
+  function read(){const p={gbm:{},ou:{}};for(const [key,id]of Object.entries(fields)){
+    const raw=byId(id).value.trim();if(!raw)throw Object.assign(new RangeError('Every comparison parameter needs an explicit numeric value.'),{status:'Invalid'});
+    const value=Number(raw);if(value===0&&/[1-9]/.test(raw.split(/[eE]/)[0]))throw new api.NumericalError('A comparison input underflows the representable range.');
+    const parts=key.split('.');if(parts.length===1)p[key]=value;else p[parts[0]][parts[1]]=value;
+  }return api.validateComparisonParameters(p);}
+  function busy(value){running=value;byId('run').disabled=value;byId('cancel').disabled=!value;byId('form').setAttribute('aria-busy',String(value));}
+  function feedback(status,message){byId('operation-status').textContent=status;byId('feedback').textContent=message;}
+  function table(id,rows){const fragment=document.createDocumentFragment();for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td);}fragment.append(tr);}return[byId(id),fragment];}
+  function renderChart(kind,result){
+    const canvas=byId(kind+'-chart'),warning=byId(kind+'-warning');warning.textContent='';
+    try{
+      charts[kind]?.destroy();charts[kind]=null;
+      if(typeof Chart!=='function')throw new Error('Chart.js is unavailable.');
+      Chart.getChart?.(canvas)?.destroy();
+      const datasets=result.series[kind].map((s,i)=>({label:s.label,data:s.data.map(point=>({...point})),showLine:true,
+        borderColor:s.role==='theory'?'#b42332':s.role==='empirical'?'#253044':s.role==='equilibrium'?'#256d50':`hsl(${s.pairId*137.508%360},65%,42%)`,
+        borderWidth:s.role==='path'?1.5:3,borderDash:s.role==='theory'?[7,4]:s.role==='equilibrium'?[3,5]:[],pointRadius:0,pointHitRadius:4,tension:0}));
+      charts[kind]=new Chart(canvas,{type:'scatter',data:{datasets},options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,normalized:true,
+        plugins:{legend:{position:'top'},title:{display:true,text:kind.toUpperCase()+' — paired trajectories'}},
+        scales:{x:{type:'linear',min:0,max:result.parameters.horizon,title:{display:true,text:'Time'}},y:{type:'linear',title:{display:true,text:kind==='gbm'?'Process value S_t':'Process value X_t'}}}}});
+    }catch(error){
+      try{charts[kind]?.destroy();if(typeof Chart==='function')Chart.getChart?.(canvas)?.destroy();}catch(cleanupError){/* Numerical results remain available even if a chart cannot be cleaned up. */}
+      charts[kind]=null;warning.textContent='This chart is unavailable. Comparison statistics, moments and trajectory tables remain available.';
+    }
+  }
+  function render(result){
+    const p=result.parameters,s=result.summary,first=result.pairs[0];
+    const statistics=metrics.map(([label,key])=>[label,...['gbm','ou'].map(kind=>s[kind][key]===undefined?'Not applicable':format(s[kind][key]))]);
+    const moments=result.momentRows.map(row=>[format(row.time),format(row.gbm.mean),format(row.gbm.variance),format(row.ou.mean),format(row.ou.variance)]);
+    const observations=result.times.slice(0,api.limits.tableRows).map((time,i)=>[i,format(time),i===0?'—':format(first.normals[i-1]),format(first.gbm.values[i]),format(first.ou.values[i])]);
+    const terminals=result.pairs.slice(0,api.limits.terminalRows).map(pair=>[pair.id+1,format(pair.gbm.finalValue),format(pair.ou.finalValue)]);
+    const fragments=[table('statistics-body',statistics),table('moments-body',moments),table('observations-body',observations),table('terminal-body',terminals)];
+    byId('model-status').textContent=result.status;
+    byId('active').textContent=`Active synthetic comparison: T=${format(p.horizon)}, N=${p.steps}, M=${p.pathCount}, seed=${p.seed}; GBM S₀=${format(p.gbm.initialValue)}, μ=${format(p.gbm.drift)}, σ=${format(p.gbm.volatility)}; OU X₀=${format(p.ou.initialValue)}, θ=${format(p.ou.meanReversion)}, m=${format(p.ou.equilibrium)}, σ=${format(p.ou.volatility)}.`;
+    byId('plot-note').textContent=`Showing the first ${result.series.displayedPairCount} of ${p.pathCount} pairs, with all ${p.steps+1} grid points per displayed path. At most ${api.comparisonLimits.maxIndividualChartPoints} individual-path points are displayed across both panels; ensemble mean and equilibrium curves are additional. All pairs contribute to statistics and empirical means. Matching pair IDs and colors identify the coupled paths. Linear segments connect discrete grid observations, not the complete continuous paths. No spline interpolation is used.`;
+    byId('table-note').textContent=`Showing the first ${observations.length} of ${p.steps+1} observations of Pair 1 and the first ${terminals.length} of ${p.pathCount} terminal pairs. All generated values and shared normal inputs remain available in the API.`;
+    byId('interpretation').textContent=`GBM has multiplicative noise and positive values; μ=${format(p.gbm.drift)} controls its theoretical mean, with no restoring drift toward an equilibrium. OU has additive noise, permits negative values and has mean deviation (X₀−m) exp(−θt), with θ=${format(p.ou.meanReversion)} and m=${format(p.ou.equilibrium)}. Its mean-deviation half-life is ${format(s.ou.halfLife)}; its stationary variance is ${format(s.ou.stationaryVariance)}. Noisy OU paths can move away from m and need not approach it monotonically; ${p.gbm.volatility>0?'Individual GBM paths can rise or fall.':p.gbm.drift>0?'With zero volatility these GBM paths grow deterministically.':p.gbm.drift<0?'With zero volatility these GBM paths decay deterministically.':'With zero drift and volatility these GBM paths are constant.'} ${p.ou.volatility===0?'OU noise is zero, so its paths are deterministic. ':''}The two noise parameters have different units and are not interchangeable. Shared standard-normal grid inputs couple each pair and preserve the marginal transition laws; the two models within a pair are not independent in general. Distinct pseudorandom streams approximate independence between pairs. ${p.gbm.volatility>0||p.ou.volatility>0?'Finite-ensemble estimates fluctuate around theoretical moments.':'Both models are deterministic here: their sample variances are zero for multiple pairs and Undefined for one pair.'} Single paths do not prove asymptotic properties.`;
+    for(const [body,fragment]of fragments)body.replaceChildren(fragment);
+    for(const kind of ['gbm','ou'])renderChart(kind,result);
+  }
+  async function run(p){const current=++token;busy(true);feedback('Running','Generating both processes. The previous complete comparison remains visible.');
+    try{const result=await api.runGBMOUComparisonAsync(p);if(current!==token)return;render(result);feedback('Valid','Comparison completed. Statistics and both charts use the same paired ensemble.');}
+    catch(error){if(current!==token)return;feedback(error.status||'Unavailable',`${error.status||'Unavailable'}: ${error.message} Previous complete results were preserved.`);}
+    finally{if(current===token)busy(false);}
+  }
+  function cancel(){token++;api.cancelGBMOUComparison();busy(false);feedback('Cancelled','Comparison cancelled. Previous complete results were preserved.');}
+  byId('form').addEventListener('submit',event=>{event.preventDefault();if(running)return;try{void run(read());}catch(error){feedback(error.status||'Invalid',`${error.status||'Invalid'}: ${error.message} Previous complete results were preserved.`);}});
+  byId('cancel').addEventListener('click',cancel);
+  byId('reset').addEventListener('click',()=>{cancel();byId('configuration').value='default';controls(api.comparisonDefaults);void run(api.comparisonDefaults);});
+  byId('load').addEventListener('click',()=>{const p=api.comparisonConfigurations[byId('configuration').value];if(!p){feedback('Invalid','Select a valid configuration. Previous results were preserved.');return;}cancel();controls(p);void run(p);});
+  for(const id of Object.values(fields))byId(id).addEventListener('input',()=>{if(running)cancel();else feedback('Pending','Parameter edits are not applied. Displayed results retain the last complete parameters.');});
+  controls(api.comparisonDefaults);
 }

@@ -8,9 +8,9 @@ const fields={initialValue:'gbm-initial',drift:'gbm-drift',volatility:'gbm-volat
 const defaults={initialValue:100,drift:0.05,volatility:0.2,horizon:1,steps:252,pathCount:1000,seed:42};
 const near=(a,b,tol=2e-10)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=tol*Math.max(1,Math.abs(b)),`${a} != ${b}`);
 const text=id=>browser.evaluate(`document.getElementById(${JSON.stringify(id)}).textContent`);
-const theoryText=()=>browser.evaluate("[...document.querySelectorAll('section.card')].filter(e=>!['assignment','gbm-simulation'].includes(e.getAttribute('aria-labelledby'))).map(e=>e.textContent)");
+const theoryText=()=>browser.evaluate("[...document.querySelectorAll('section.card')].filter(e=>!['assignment','gbm-simulation','ou-simulation'].includes(e.getAttribute('aria-labelledby'))).map(e=>e.textContent)");
 async function open(){await browser.send('Page.navigate',{url:origin+'/homework-11/'});await browser.waitFor("location.pathname==='/homework-11/'&&document.readyState==='complete'");await ready();}
-async function ready(){await browser.waitFor("typeof StochasticProcessesHW10!=='undefined'&&StochasticProcessesHW10.lastGBMResult&&!document.getElementById('gbm-run').disabled");}
+async function ready(){await browser.waitFor("typeof StochasticProcessesHW10!=='undefined'&&StochasticProcessesHW10.lastGBMResult&&StochasticProcessesHW10.lastOUResult&&!document.getElementById('ou-run').disabled&&!document.getElementById('gbm-run').disabled");}
 async function set(p){for(const [key,value]of Object.entries(p))await browser.set(fields[key],String(value));}
 async function apply(p){await set(p);await browser.click('gbm-run');await ready();}
 async function snapshot(){return browser.evaluate(`(()=>{const r=StochasticProcessesHW10.lastGBMResult,c=typeof Chart==='function'?Chart.getChart('gbm-chart'):null;
@@ -32,7 +32,7 @@ async function coherent(){
  assert.doesNotMatch(await text('gbm-summary'),/NaN|Infinity/);assert.equal(await text('gbm-model-status'),'Valid');
 }
 async function shot(name,id){const dir=process.env.HW10_GBM_SCREENSHOT_DIR;if(!dir)return;if(id)await browser.evaluate(`(()=>{const e=document.getElementById('${id}');(e.tagName==='TBODY'?e.closest('table'):e).scrollIntoView({block:e.tagName==='TBODY'?'start':'center'});})()`);await mkdir(dir,{recursive:true});const s=await browser.send('Page.captureScreenshot',{format:'png'});await writeFile(path.join(dir,name+'.png'),Buffer.from(s.data,'base64'));}
-before(async()=>{browser=await startBrowser();await browser.navigate();origin=await browser.evaluate('location.origin');await open();theory=await theoryText();});
+before(async()=>{browser=await startBrowser();await browser.navigate();origin=await browser.evaluate('location.origin');await open();theory=await theoryText();await browser.evaluate('(()=>{window.initialOUResult=StochasticProcessesHW10.lastOUResult;})()');});
 after(async()=>{if(browser){await browser.close();assert.deepEqual(browser.exceptions,[],'No unhandled JavaScript exceptions');}});
 
 test('GBM UI defaults: seeded complete ensemble, real terminal statistics and capped tables',async()=>{
@@ -47,14 +47,14 @@ test('GBM chart: actual paths and both means use the full exact grid, linear axe
  count:Object.keys(Chart.instances).length,sets:c.data.datasets.map((d,i)=>({label:d.label,tension:d.tension,role:r.chartSeries[i].role,
  exact:JSON.stringify(d.data)===JSON.stringify(r.chartSeries[i].data),n:d.data.length,first:d.data[0],color:d.borderColor,dash:d.borderDash})),
  scales:[c.options.scales.x.type,c.options.scales.y.type],finite:c.data.datasets.every((_,i)=>c.getDatasetMeta(i).data.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))};})()`);
- assert.equal(state.count,1);assert.equal(state.sets.length,12);assert.deepEqual(state.scales,['linear','linear']);assert.equal(state.finite,true);
+ assert.equal(state.count,2);assert.equal(state.sets.length,12);assert.deepEqual(state.scales,['linear','linear']);assert.equal(state.finite,true);
  assert.equal(new Set(state.sets.slice(0,10).map(d=>d.color)).size,10);
  for(const s of state.sets){assert.equal(s.exact,true);assert.equal(s.tension,0);assert.equal(s.n,253);assert.deepEqual(s.first,{x:0,y:100});}
  assert.equal(state.sets.at(-2).label,'Theoretical mean');assert.ok(state.sets.at(-2).dash.length>0);assert.equal(state.sets.at(-1).label,'Empirical mean (all paths)');
 });
 test('GBM UI apply: every output and chart instance follows the same new parameters',async()=>{
  const before=await snapshot();const params={initialValue:80,drift:-0.02,volatility:0.1,horizon:2,steps:16,pathCount:12,seed:7};await apply(params);
- const after=await snapshot();assert.deepEqual(after.parameters,params);assert.notEqual(after.chart.id,before.chart.id);assert.equal(after.chart.count,1);assert.equal(after.first[0],80);
+ const after=await snapshot();assert.deepEqual(after.parameters,params);assert.notEqual(after.chart.id,before.chart.id);assert.equal(after.chart.count,2);assert.equal(after.first[0],80);
  near(after.summary.theoreticalMean,80*Math.exp(-0.04));await coherent();
 });
 test('GBM UI deterministic and single-path cases show zero and Undefined for the appropriate metrics',async()=>{
@@ -80,8 +80,8 @@ test('GBM UI invalid and numerical errors preserve the complete prior data, stat
 });
 test('GBM UI reset and repeated simulations reproduce defaults without leaking Chart instances',async()=>{
  for(let i=0;i<2;i++){
-  await browser.click('gbm-reset');await ready();const s=await snapshot();assert.deepEqual(s.parameters,defaults);near(s.summary.mean,107.36838791529455);assert.equal(s.chart.count,1);
-  await apply({steps:8,pathCount:5,seed:99});const changed=await snapshot();assert.equal(changed.chart.count,1);assert.notEqual(changed.chart.id,s.chart.id);
+  await browser.click('gbm-reset');await ready();const s=await snapshot();assert.deepEqual(s.parameters,defaults);near(s.summary.mean,107.36838791529455);assert.equal(s.chart.count,2);
+  await apply({steps:8,pathCount:5,seed:99});const changed=await snapshot();assert.equal(changed.chart.count,2);assert.notEqual(changed.chart.id,s.chart.id);
  }
 });
 test('GBM UI cancellation yields to browser timers and never publishes partial or stale results',async()=>{
@@ -105,18 +105,18 @@ test('GBM CDN fallback: real blocked Chart.js preserves simulation, statistics, 
  assert.equal(await browser.evaluate('typeof Chart'),'undefined');assert.match(await text('gbm-chart-warning'),/unavailable/);await coherent();
  await apply({...defaults,steps:8,pathCount:4,seed:7});await coherent();assert.equal((await snapshot()).chart,null);
  await browser.click('gbm-reset');await ready();assert.deepEqual((await snapshot()).parameters,defaults);await coherent();
- await browser.send('Network.setBlockedURLs',{urls:[]});await open();assert.equal((await snapshot()).chart.count,1);
+ await browser.send('Network.setBlockedURLs',{urls:[]});await open();assert.equal((await snapshot()).chart.count,2);await browser.evaluate('(()=>{window.initialOUResult=StochasticProcessesHW10.lastOUResult;})()');
 });
 test('GBM chart construction failure cleans partial instances while complete numerical results remain available',async()=>{
  await browser.evaluate("(()=>{window.GBMOriginalChart=Chart;window.Chart=class extends Chart{constructor(...args){super(...args);throw Error('Simulated chart failure')}};})()");
  await apply({...defaults,steps:8,pathCount:3});assert.match(await text('gbm-chart-warning'),/unavailable/);await coherent();
- assert.equal(await browser.evaluate('Object.keys(Chart.instances).length'),0);
- await browser.evaluate('(()=>{window.Chart=window.GBMOriginalChart;})()');await browser.click('gbm-reset');await ready();assert.equal((await snapshot()).chart.count,1);
+ assert.equal(await browser.evaluate('Object.keys(Chart.instances).length'),1);
+ await browser.evaluate('(()=>{window.Chart=window.GBMOriginalChart;})()');await browser.click('gbm-reset');await ready();assert.equal((await snapshot()).chart.count,2);
 });
-test('GBM experiment cannot alter static OU, comparison, Poisson or probability-inequality sections',async()=>{
- assert.deepEqual(await theoryText(),theory);
- assert.equal(await browser.evaluate("[...document.querySelectorAll('canvas,input,button,form')].filter(e=>!e.closest('section[aria-labelledby=\"gbm-simulation\"]')).length"),0);
- assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/OU|Multinomial|Markov|Chebyshev/.test(k))"),false);
+test('GBM experiment cannot alter OU state, theoretical comparison, Poisson or probability-inequality sections',async()=>{
+ assert.deepEqual(await theoryText(),theory);assert.equal(await browser.evaluate('StochasticProcessesHW10.lastOUResult===window.initialOUResult'),true);
+ assert.equal(await browser.evaluate("[...document.querySelectorAll('canvas,input,button,form')].filter(e=>!e.closest('section[aria-labelledby=\"gbm-simulation\"],section[aria-labelledby=\"ou-simulation\"],section[aria-labelledby=\"trajectory-comparison\"]')).length"),0);
+ assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/Multinomial|Markov|Chebyshev/.test(k))"),false);
 });
 for(const width of [320,375,768,1024,1440]){
  test(`GBM responsive: valid, invalid and Unavailable states fit ${width}px with readable chart and tables`,async()=>{

@@ -13,13 +13,13 @@
   <header>
     <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
-    <p>Step 2 of 8 — Geometric Brownian Motion Simulation</p>
+    <p>Step 4 of 8 — Comparison of Stochastic Processes</p>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
-      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM simulation is available below; OU simulation, comparative experiments and final empirical conclusions will be developed in later steps.</p>
+      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations and their paired trajectory comparison are available below. Further experiments and final empirical conclusions will be developed in later steps.</p>
       <h3>Exercise 1</h3>
       <blockquote>Modify the previous simulation to generate (1) Geometric Brownian Motion and (2) Mean-Reverting (Ornstein–Uhlenbeck) processes, and compare their trajectories.</blockquote>
       <h3>Exercise 2</h3>
@@ -159,9 +159,61 @@
           <table class="gbm-table" aria-describedby="gbm-terminal-note"><caption>Terminal trajectory summary</caption><thead><tr><th scope="col">Path</th><th scope="col">Initial value S₀</th><th scope="col">Terminal value S_T</th></tr></thead><tbody id="gbm-terminal-body"></tbody></table>
         </div>
       </section>
-      <section class="card" aria-labelledby="ou-simulation" data-implementation="pending">
+      <section class="card" aria-labelledby="ou-simulation">
         <h3 id="ou-simulation">3. Ornstein–Uhlenbeck Simulation</h3>
-        <p><strong>Not yet implemented.</strong> A later step will generate reproducible OU trajectories using the exact conditional mean and variance. Controls, generated samples and charts will be added then.</p>
+        <p>Synthetic illustrative simulation using exact OU transitions on a uniform time grid. This experiment is independent of the GBM simulation. Negative states are allowed.</p>
+        <form id="ou-form" novalidate aria-describedby="ou-limits">
+          <div><label for="ou-initial">Initial value X₀</label><input id="ou-initial" type="number" min="-1e100" max="1e100" step="any" value="5" required></div>
+          <div><label for="ou-theta">Mean-reversion speed θ</label><input id="ou-theta" type="number" min="1e-8" max="1e6" step="any" value="1.5" required></div>
+          <div><label for="ou-equilibrium">Long-run mean m</label><input id="ou-equilibrium" type="number" min="-1e100" max="1e100" step="any" value="0" required></div>
+          <div><label for="ou-volatility">Noise intensity σ</label><input id="ou-volatility" type="number" min="0" max="1e100" step="any" value="1" required></div>
+          <div><label for="ou-horizon">Time horizon T</label><input id="ou-horizon" type="number" min="0.000001" max="100" step="any" value="5" required></div>
+          <div><label for="ou-steps">Time steps</label><input id="ou-steps" type="number" min="1" max="10000" step="1" value="500" required></div>
+          <div><label for="ou-paths">Number of paths</label><input id="ou-paths" type="number" min="1" max="5000" step="1" value="1000" required></div>
+          <div><label for="ou-seed">Random seed</label><input id="ou-seed" type="number" min="0" max="4294967295" step="1" value="42" required></div>
+          <div id="ou-actions"><button id="ou-run" type="submit">Run OU Simulation</button><button id="ou-reset" type="button">Reset</button><button id="ou-cancel" type="button" disabled>Cancel Simulation</button></div>
+          <p id="ou-limits">Limits: X₀ and m from −1e100 to 1e100, including zero and negative values; θ from 1e−8 to 1e6; σ from 0 to 1e100; T from 0.000001 to 100; 1–10000 steps; 1–5000 paths; at most 1000000 transitions. Seeds are integers from 0 to 4294967295. No paths are silently truncated.</p>
+        </form>
+        <p id="ou-feedback" role="status" aria-live="polite"></p>
+        <p>Operation status: <strong id="ou-operation-status">Not run</strong>. Last complete model: <strong id="ou-model-status">Not run</strong>.</p>
+        <p id="ou-active">No complete ensemble is available yet.</p>
+        <p>Each path uses a separate block of a seeded, noncryptographic counter-based PRNG. Box–Muller consumes two uniforms per normal draw, without shared caches. Pseudorandom streams approximate independence. Repeating the same seed and parameters reproduces the same ensemble.</p>
+        <h4>Terminal Statistics at T</h4>
+        <p>Empirical variance uses the sample denominator M−1. For M=1, empirical variance and standard deviation are Undefined. Errors below are signed empirical minus theoretical differences, not relative errors near a zero theoretical mean. Display rounding does not change the stored values.</p>
+        <dl id="ou-summary" aria-live="polite">
+          <div><dt>Number of paths</dt><dd id="ou-stat-pathCount">—</dd></div>
+          <div><dt>Empirical mean</dt><dd id="ou-stat-mean">—</dd></div>
+          <div><dt>Sample variance</dt><dd id="ou-stat-variance">—</dd></div>
+          <div><dt>Sample standard deviation</dt><dd id="ou-stat-standardDeviation">—</dd></div>
+          <div><dt>Minimum terminal value</dt><dd id="ou-stat-minimum">—</dd></div>
+          <div><dt>Maximum terminal value</dt><dd id="ou-stat-maximum">—</dd></div>
+          <div><dt>Theoretical mean</dt><dd id="ou-stat-theoreticalMean">—</dd></div>
+          <div><dt>Theoretical variance</dt><dd id="ou-stat-theoreticalVariance">—</dd></div>
+          <div><dt>Theoretical standard deviation</dt><dd id="ou-stat-theoreticalStandardDeviation">—</dd></div>
+          <div><dt>Mean error</dt><dd id="ou-stat-meanError">—</dd></div>
+          <div><dt>Variance error</dt><dd id="ou-stat-varianceError">—</dd></div>
+          <div><dt>Equilibrium m</dt><dd id="ou-stat-equilibrium">—</dd></div>
+          <div><dt>Stationary variance</dt><dd id="ou-stat-stationaryVariance">—</dd></div>
+          <div><dt>Stationary standard deviation</dt><dd id="ou-stat-stationaryStandardDeviation">—</dd></div>
+          <div><dt>Mean-deviation half-life</dt><dd id="ou-stat-halfLife">—</dd></div>
+        </dl>
+        <h4>Trajectories and Ensemble Means</h4>
+        <p id="ou-plot-note">The chart will use the complete grid of each displayed path and all paths for the ensemble means.</p>
+        <p id="ou-chart-warning" role="status"></p>
+        <div class="gbm-chart"><canvas id="ou-chart" role="img" aria-label="Simulated OU trajectories, theoretical and empirical means, and equilibrium level" aria-describedby="ou-plot-note">The trajectory chart requires Chart.js. Equivalent numerical results are available in the statistics and observation tables.</canvas></div>
+        <p id="ou-interpretation"></p>
+        <p>Numerical policy: exact transitions use expm1 for small θΔt and logarithmic variance evaluation to avoid intermediate overflow. Nonzero states and variances must stay in the normal floating-point range (at least 2⁻¹⁰²²). Zero and negative states are valid. A nonzero mean that underflows is Unavailable. Stochastic innovation standard deviations must exceed an eight-epsilon allowance at the scale of the weighted conditional-mean terms; unresolved noise is reported as Unavailable rather than hidden by rounding. No state is clamped toward m. Failed or cancelled runs preserve the previous complete ensemble.</p>
+        <p>For deterministic X₀, the mean tends to m and the variance tends to σ²/(2θ). With σ&gt;0 the marginal distribution tends to a stationary Gaussian distribution, while individual paths continue to fluctuate. Increasing θ makes the initial mean deviation decay faster and lowers the stationary variance for fixed σ. The half-life ln(2)/θ describes the mean deviation, not a guaranteed time for a path to reach m. At σ=0 the process is deterministic.</p>
+        <h4>First Trajectory — Grid Observations</h4>
+        <p id="ou-table-note"></p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="First OU trajectory observations">
+          <table class="gbm-table" aria-describedby="ou-table-note"><caption>Path 1 observations</caption><thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">Simulated X_t</th></tr></thead><tbody id="ou-observations-body"></tbody></table>
+        </div>
+        <h4>Terminal Values by Trajectory</h4>
+        <p id="ou-terminal-note"></p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="OU terminal values">
+          <table class="gbm-table" aria-describedby="ou-terminal-note"><caption>Terminal trajectory summary</caption><thead><tr><th scope="col">Path</th><th scope="col">Initial value X₀</th><th scope="col">Terminal value X_T</th></tr></thead><tbody id="ou-terminal-body"></tbody></table>
+        </div>
       </section>
       <section class="card" aria-labelledby="trajectory-comparison">
         <h3 id="trajectory-comparison">4. Trajectory Comparison</h3>
@@ -181,7 +233,62 @@
         </div>
         <p>GBM does not generally return to an equilibrium level; OU tends to fluctuate around m when noise is nonzero. Their physical scales can differ. A single trajectory cannot establish ensemble means, variances or limiting laws.</p>
         <p>Future comparisons must specify parameters, initial states, a common time grid and whether noise is coupled across models. Sharing a grid alone neither equates their scales nor specifies a coupling of their Gaussian innovations.</p>
-        <p data-implementation="pending"><strong>Empirical comparison not yet implemented.</strong> The table above is theoretical; no trajectory experiment has been run.</p>
+        <h4>Paired Exact-Transition Experiment</h4>
+        <p>Common random numbers give both models in each pair the same standard-normal grid innovations. This specifies a reproducible coupling of their exact grid transitions: it preserves each marginal distribution, gives different dynamics and does not imply independence between the two models. Each pair uses a distinct noncryptographic PRNG stream; pseudorandom streams approximate independence between pairs.</p>
+        <p>Separate Y axes retain the original units. GBM noise is proportional to S_t, while OU noise is additive; σ_GBM and σ_OU are not interchangeable. No normalization is applied. Run Comparison to generate actual results; this experiment does not run automatically on page load.</p>
+        <form id="comparison-form" novalidate aria-describedby="comparison-limits">
+          <div class="comparison-fieldsets">
+            <fieldset><legend>Common parameters</legend>
+              <div><label for="comparison-horizon">Time horizon T</label><input id="comparison-horizon" type="number" min="0.000001" max="100" step="any" value="5" required></div>
+              <div><label for="comparison-steps">Time steps</label><input id="comparison-steps" type="number" min="1" max="10000" step="1" value="500" required></div>
+              <div><label for="comparison-paths">Number of paired paths</label><input id="comparison-paths" type="number" min="1" max="5000" step="1" value="200" required></div>
+              <div><label for="comparison-seed">Random seed</label><input id="comparison-seed" type="number" min="0" max="4294967295" step="1" value="42" required></div>
+            </fieldset>
+            <fieldset><legend>GBM parameters</legend>
+              <div><label for="comparison-gbm-initial">Initial value S₀</label><input id="comparison-gbm-initial" type="number" min="1e-100" max="1e100" step="any" value="100" required></div>
+              <div><label for="comparison-gbm-drift">Drift μ</label><input id="comparison-gbm-drift" type="number" min="-10" max="10" step="any" value="0.05" required></div>
+              <div><label for="comparison-gbm-volatility">Volatility σ_GBM</label><input id="comparison-gbm-volatility" type="number" min="0" max="5" step="any" value="0.20" required></div>
+            </fieldset>
+            <fieldset><legend>OU parameters</legend>
+              <div><label for="comparison-ou-initial">Initial value X₀</label><input id="comparison-ou-initial" type="number" min="-1e100" max="1e100" step="any" value="5" required></div>
+              <div><label for="comparison-ou-theta">Mean-reversion speed θ</label><input id="comparison-ou-theta" type="number" min="1e-8" max="1e6" step="any" value="1.5" required></div>
+              <div><label for="comparison-ou-equilibrium">Long-run mean m</label><input id="comparison-ou-equilibrium" type="number" min="-1e100" max="1e100" step="any" value="0" required></div>
+              <div><label for="comparison-ou-volatility">Noise intensity σ_OU</label><input id="comparison-ou-volatility" type="number" min="0" max="1e100" step="any" value="1" required></div>
+            </fieldset>
+          </div>
+          <div class="comparison-presets"><label for="comparison-configuration">Configuration</label><select id="comparison-configuration"><option value="default">A — Default</option><option value="faster">B — Faster mean reversion (θ=3)</option></select><button id="comparison-load" type="button">Load Configuration</button></div>
+          <div class="comparison-actions"><button id="comparison-run" type="submit">Run Comparison</button><button id="comparison-cancel" type="button" disabled>Cancel</button><button id="comparison-reset" type="button">Reset Comparison</button></div>
+          <p id="comparison-limits">Limits match the standalone experiments: at most 10000 time steps and 5000 pairs, with a combined budget of 2 × M × N ≤ 1000000 transitions. Thus at N=10000 at most 50 pairs are allowed. Parameter ranges are shown by the input bounds: T from 0.000001 to 100; uint32 integer seed; S₀ from 1e−100 to 1e100; μ from −10 to 10; σ_GBM from 0 to 5; X₀ and m from −1e100 to 1e100; θ from 1e−8 to 1e6; σ_OU from 0 to 1e100. No pairs are silently truncated.</p>
+        </form>
+        <p id="comparison-feedback" role="status" aria-live="polite">Run Comparison to generate a complete paired ensemble.</p>
+        <p>Operation status: <strong id="comparison-operation-status">Not run</strong>. Last complete comparison: <strong id="comparison-model-status">Not run</strong>.</p>
+        <p id="comparison-active">No complete paired comparison is available yet.</p>
+        <h4>Terminal Statistics — Original Units</h4>
+        <p>Sample variance uses M−1 and is Undefined for M=1. The finite-time OU variance is distinct from its stationary variance. Comparing numerical magnitudes alone does not account for different state units or scales. Display rounding does not change stored results.</p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Paired terminal statistics">
+          <table class="crypto-comparison-table comparison-statistics"><caption>Computed terminal statistics for both models</caption><thead><tr><th scope="col">Metric</th><th scope="col">GBM</th><th scope="col">OU</th></tr></thead><tbody id="comparison-statistics-body"></tbody></table>
+        </div>
+        <h4>Coordinated Trajectory Panels</h4>
+        <p id="comparison-plot-note">The two panels share a time grid and pair colors, with independent Y axes. Each line connects discrete grid observations.</p>
+        <div class="comparison-charts">
+          <div class="comparison-panel"><h4>GBM trajectories</h4><p id="comparison-gbm-warning" role="status"></p><div class="gbm-chart"><canvas id="comparison-gbm-chart" role="img" aria-label="Paired GBM paths with empirical and theoretical means" aria-describedby="comparison-plot-note">The chart requires Chart.js. Equivalent numerical results remain available in the tables.</canvas></div></div>
+          <div class="comparison-panel"><h4>OU trajectories</h4><p id="comparison-ou-warning" role="status"></p><div class="gbm-chart"><canvas id="comparison-ou-chart" role="img" aria-label="Paired OU paths with empirical and theoretical means and equilibrium" aria-describedby="comparison-plot-note">The chart requires Chart.js. Equivalent numerical results remain available in the tables.</canvas></div></div>
+        </div>
+        <h4>Theoretical Moments over Time</h4>
+        <p>These are marginal theoretical moments at t=0, T/4, T/2, 3T/4 and T, evaluated directly even when a time is not a simulation grid point. GBM has E[S_t]=S₀ exp(μt) and Var(S_t)=S₀² exp(2μt)(exp(σ_GBM²t)−1). OU has E[X_t]=m+(X₀−m)exp(−θt) and Var(X_t)=σ_OU²(1−exp(−2θt))/(2θ).</p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Theoretical moments at five times">
+          <table class="gbm-table comparison-wide"><caption>Exact marginal moments at five times</caption><thead><tr><th scope="col">Time</th><th scope="col">GBM mean</th><th scope="col">GBM variance</th><th scope="col">OU mean</th><th scope="col">OU variance</th></tr></thead><tbody id="comparison-moments-body"></tbody></table>
+        </div>
+        <p id="comparison-interpretation">The OU mean deviation decays exponentially. Mean reversion does not make individual noisy paths move monotonically toward m; GBM has no restoring drift toward an equilibrium.</p>
+        <h4>Paired Grid Observations and Terminal Values</h4>
+        <p id="comparison-table-note">All simulated data will remain available through the comparison API.</p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="First pair grid observations">
+          <table class="gbm-table comparison-wide"><caption>Pair 1 — shared inputs and states</caption><thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">Shared Z</th><th scope="col">GBM S_t</th><th scope="col">OU X_t</th></tr></thead><tbody id="comparison-observations-body"></tbody></table>
+        </div>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Paired terminal values">
+          <table class="gbm-table"><caption>Paired terminal values</caption><thead><tr><th scope="col">Pair</th><th scope="col">GBM S_T</th><th scope="col">OU X_T</th></tr></thead><tbody id="comparison-terminal-body"></tbody></table>
+        </div>
+        <p>Numerical policy: the original exact step APIs and moment formulas are reused. Nonrepresentable values, theoretical moments or unresolved stochastic dispersion produce Unavailable, without clamps or partial results. The comparative GBM scalar transitions must pass the existing eight-epsilon log-resolution check at each grid step, rather than only over the full horizon. Failed or cancelled runs preserve the previous complete comparison and leave both standalone experiments untouched. Configuration B changes only θ from 1.5 to 3 relative to Configuration A: the OU mean approaches m faster, its half-life decreases and its stationary variance decreases when σ_OU&gt;0.</p>
       </section>
     </section>
 

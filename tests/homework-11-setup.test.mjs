@@ -45,7 +45,7 @@ test('HW10 structure: original assignments, three exercises, eight sections and 
   for (const id of ['exercise-1','exercise-2','exercise-3']) assert.match(element(id), /Exercise [123]/);
   const assignment = card('assignment');
   for (const concept of [/Geometric Brownian Motion/,/Ornstein–Uhlenbeck/,/Multinomial/,/Markov/,/Chebyshev/]) assert.match(assignment,concept);
-  assert.match(strip(html), /Step 2 of 8/); assert.match(strip(html), /Back to homepage/);
+  assert.match(strip(html), /Step 4 of 8/); assert.match(strip(html), /Back to homepage/);
 });
 
 test('HW10 HTML: balanced elements, unique IDs, accessible references and resolvable local links', () => {
@@ -63,16 +63,16 @@ test('HW10 HTML: balanced elements, unique IDs, accessible references and resolv
   }
 });
 
-test('HW10 namespace: immutable metadata and GBM APIs are browser-independent; other experiments remain absent', () => {
+test('HW10 namespace: immutable metadata and GBM/OU APIs are browser-independent; other experiments remain absent', () => {
   const context=vm.createContext({}); new vm.Script(source).runInContext(context);
   const api=vm.runInContext('StochasticProcessesHW10',context);
-  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,2,8]);
+  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,4,8]);
   assert.ok(Object.isFrozen(api));
-  for(const name of ['createSeededRandom','sampleStandardNormal','gbmExactStep','simulateGBMPath','simulateGBMEnsemble','gbmTheoreticalMoments','summarizeGBMEnsemble']) assert.equal(typeof api[name],'function');
-  assert.equal(api.lastGBMResult,null);
+  for(const name of ['createSeededRandom','sampleStandardNormal','gbmExactStep','simulateGBMPath','simulateGBMEnsemble','gbmTheoreticalMoments','summarizeGBMEnsemble','ouExactStep','simulateOUPath','simulateOUEnsemble','ouTheoreticalMoments','summarizeOUEnsemble','simulatePairedGBMOU','summarizeGBMOUComparison','buildGBMOUComparisonSeries','compareTheoreticalMoments']) assert.equal(typeof api[name],'function');
+  assert.equal(api.lastGBMResult,null);assert.equal(api.lastOUResult,null);assert.equal(api.lastComparisonResult,null);
   assert.doesNotMatch(source,/Math\.random\s*\(/);
-  assert.ok(!Object.keys(api).some(key=>/OU|Multinomial|Markov|Chebyshev/.test(key)));
-  for(const id of ['ou-simulation','trajectory-comparison','poisson-limit','markov-inequality','chebyshev-inequality','conclusions']) assert.doesNotMatch(html.slice(html.indexOf(`<section class="card" aria-labelledby="${id}"`),html.indexOf('</section>',html.indexOf(`<section class="card" aria-labelledby="${id}"`))),/<(?:canvas|form|input|button)\b/i);
+  assert.ok(!Object.keys(api).some(key=>/Multinomial|Markov|Chebyshev/.test(key)));
+  for(const id of ['poisson-limit','markov-inequality','chebyshev-inequality','conclusions']) assert.doesNotMatch(html.slice(html.indexOf(`<section class="card" aria-labelledby="${id}"`),html.indexOf('</section>',html.indexOf(`<section class="card" aria-labelledby="${id}"`))),/<(?:canvas|form|input|button)\b/i);
 });
 
 test('HW10 Wiener process: independent stationary Gaussian increments and continuous paths', () => {
@@ -177,12 +177,12 @@ test('HW10 binomial marginal: single-category mass converges with fixed count an
 });
 
 test('HW10 pending experiments: clear placeholders without generated or hardcoded empirical results', () => {
-  for(const id of ['ou-simulation','conclusions']) assert.match(card(id),/Not yet implemented/);
+  for(const id of ['conclusions']) assert.match(card(id),/Not yet implemented/);
   assert.match(element('poisson-experiment-plan'),/Not yet implemented/);
-  assert.match(card('trajectory-comparison'),/Empirical comparison not yet implemented/);
+  assert.match(card('trajectory-comparison'),/Common random numbers/);assert.match(card('trajectory-comparison'),/Run Comparison/);
   assert.match(element('poisson-experiment-plan'),/keeping all λᵢ fixed/);
-  assert.equal((html.match(/<canvas\b/g)||[]).length,1);
-  assert.equal((html.match(/<form\b/g)||[]).length,1);
+  assert.equal((html.match(/<canvas\b/g)||[]).length,4);
+  assert.equal((html.match(/<form\b/g)||[]).length,3);
   assert.match(html,/src="https:\/\/cdn\.jsdelivr\.net\/npm\/chart\.js@4\.5\.0\/dist\/chart\.umd\.min\.js"/);
 });
 

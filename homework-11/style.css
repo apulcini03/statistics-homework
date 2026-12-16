@@ -1,15 +1,29 @@
-/* GBM experiment geometry; colors, typography and controls use shared tokens. */
-#gbm-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-4); }
-#gbm-form > div { min-width: 0; }
-#gbm-form label { display: block; }
-#gbm-form input { width: 100%; max-width: none; margin: var(--space-2) 0; }
-#gbm-actions, #gbm-limits { grid-column: 1 / -1; }
-#gbm-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-#gbm-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--space-3); }
-#gbm-summary > div { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-muted); min-width: 0; }
-#gbm-summary dt { font-weight: var(--weight-bold); }
-#gbm-summary dd { margin: 0; overflow-wrap: anywhere; }
+/* Stochastic experiment geometry; colors, typography and controls use shared tokens. */
+:is(#gbm-form,#ou-form) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-4); }
+:is(#gbm-form,#ou-form) > div { min-width: 0; }
+:is(#gbm-form,#ou-form) label { display: block; }
+:is(#gbm-form,#ou-form) input { width: 100%; max-width: none; margin: var(--space-2) 0; }
+:is(#gbm-actions,#ou-actions), :is(#gbm-limits,#ou-limits) { grid-column: 1 / -1; }
+:is(#gbm-actions,#ou-actions) { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+:is(#gbm-summary,#ou-summary) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--space-3); }
+:is(#gbm-summary,#ou-summary) > div { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-muted); min-width: 0; }
+:is(#gbm-summary,#ou-summary) dt { font-weight: var(--weight-bold); }
+:is(#gbm-summary,#ou-summary) dd { margin: 0; overflow-wrap: anywhere; }
 .gbm-chart { position: relative; width: 100%; min-width: 0; height: 400px; margin-block: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
 .gbm-table { min-width: 480px; table-layout: fixed; font-size: var(--text-caption); }
 .gbm-table td, .gbm-table th { text-align: right; }
 @media (max-width: 600px) { .gbm-chart { height: 440px; } }
+
+/* Comparison uses original state units and coordinated, separately scaled panels. */
+.comparison-fieldsets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); }
+.comparison-fieldsets fieldset { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: var(--space-4); }
+.comparison-fieldsets label { display: block; }
+.comparison-fieldsets input { width: 100%; max-width: none; margin-block: var(--space-2); }
+.comparison-actions, .comparison-presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block: var(--space-4); }
+.comparison-presets select { min-width: 0; max-width: 100%; }
+.comparison-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.comparison-panel { min-width: 0; }
+.comparison-statistics { min-width: 560px; }
+.comparison-statistics td:not(:first-child) { text-align: right; }
+.comparison-wide { min-width: 680px; }
+@media (min-width: 1024px) { .comparison-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
