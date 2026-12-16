@@ -36,7 +36,7 @@ test('HW10 setup: files, metadata and shared design system without new dependenc
   assert.match(html, /charset="UTF-8"/); assert.match(html, /name="viewport" content="width=device-width, initial-scale=1.0"/);
   assert.match(html, /<body class="homework-page">/); assert.match(html, /href="\.\.\/css\/style.css"/);
   assert.match(html, /<title>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities<\/title>/);
-  assert.match(html, /src="script.js" defer/); assert.doesNotMatch(html, /<style\b|\bstyle=|<script[^>]+https?:/i);
+  assert.match(html, /src="script.js" defer/); assert.doesNotMatch(html, /<style\b|\bstyle=/i);
 });
 
 test('HW10 structure: original assignments, three exercises, eight sections and internal navigation', () => {
@@ -45,7 +45,7 @@ test('HW10 structure: original assignments, three exercises, eight sections and 
   for (const id of ['exercise-1','exercise-2','exercise-3']) assert.match(element(id), /Exercise [123]/);
   const assignment = card('assignment');
   for (const concept of [/Geometric Brownian Motion/,/Ornstein–Uhlenbeck/,/Multinomial/,/Markov/,/Chebyshev/]) assert.match(assignment,concept);
-  assert.match(strip(html), /Step 1 of 8/); assert.match(strip(html), /Back to homepage/);
+  assert.match(strip(html), /Step 2 of 8/); assert.match(strip(html), /Back to homepage/);
 });
 
 test('HW10 HTML: balanced elements, unique IDs, accessible references and resolvable local links', () => {
@@ -63,14 +63,16 @@ test('HW10 HTML: balanced elements, unique IDs, accessible references and resolv
   }
 });
 
-test('HW10 namespace: immutable metadata only, browser-independent and without premature functionality', () => {
+test('HW10 namespace: immutable metadata and GBM APIs are browser-independent; other experiments remain absent', () => {
   const context=vm.createContext({}); new vm.Script(source).runInContext(context);
   const api=vm.runInContext('StochasticProcessesHW10',context);
-  assert.deepEqual(JSON.parse(JSON.stringify(api)),{academicHomework:10,step:1,totalSteps:8});
-  assert.ok(Object.isFrozen(api)); assert.ok(Object.values(api).every(v=>typeof v==='number'));
-  const executable=source.replace(/\/\/[^\n]*/g,'');
-  assert.doesNotMatch(executable,/Math\.|document|window|Chart|function\b|=>|setTimeout|fetch\(/);
-  assert.doesNotMatch(html,/<(?:canvas|form|input|select|textarea|button)\b/i);
+  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,2,8]);
+  assert.ok(Object.isFrozen(api));
+  for(const name of ['createSeededRandom','sampleStandardNormal','gbmExactStep','simulateGBMPath','simulateGBMEnsemble','gbmTheoreticalMoments','summarizeGBMEnsemble']) assert.equal(typeof api[name],'function');
+  assert.equal(api.lastGBMResult,null);
+  assert.doesNotMatch(source,/Math\.random\s*\(/);
+  assert.ok(!Object.keys(api).some(key=>/OU|Multinomial|Markov|Chebyshev/.test(key)));
+  for(const id of ['ou-simulation','trajectory-comparison','poisson-limit','markov-inequality','chebyshev-inequality','conclusions']) assert.doesNotMatch(html.slice(html.indexOf(`<section class="card" aria-labelledby="${id}"`),html.indexOf('</section>',html.indexOf(`<section class="card" aria-labelledby="${id}"`))),/<(?:canvas|form|input|button)\b/i);
 });
 
 test('HW10 Wiener process: independent stationary Gaussian increments and continuous paths', () => {
@@ -131,7 +133,8 @@ test('HW10 exact OU transition: exact conditional variance rather than Euler var
 });
 
 test('HW10 process comparison: six theoretical properties and explicit limits of path comparisons', () => {
-  const table=html.match(/<table\b[\s\S]*?<\/table>/)[0];
+  const start=html.indexOf('<section class="card" aria-labelledby="trajectory-comparison"');
+  const table=html.slice(start,html.indexOf('</section>',start)).match(/<table\b[\s\S]*?<\/table>/)[0];
   assert.equal((table.match(/scope="col"/g)||[]).length,3); assert.equal((table.match(/scope="row"/g)||[]).length,6);
   for(const concept of [/Multiplicative/,/Additive/,/μS/,/θ\(m−X\)/,/Positive/,/Real-valued/,/Lognormal/,/Gaussian/,/Mean reversion/]) assert.match(strip(table),concept);
   const text=card('trajectory-comparison');
@@ -174,11 +177,13 @@ test('HW10 binomial marginal: single-category mass converges with fixed count an
 });
 
 test('HW10 pending experiments: clear placeholders without generated or hardcoded empirical results', () => {
-  for(const id of ['gbm-simulation','ou-simulation','conclusions']) assert.match(card(id),/Not yet implemented/);
+  for(const id of ['ou-simulation','conclusions']) assert.match(card(id),/Not yet implemented/);
   assert.match(element('poisson-experiment-plan'),/Not yet implemented/);
   assert.match(card('trajectory-comparison'),/Empirical comparison not yet implemented/);
   assert.match(element('poisson-experiment-plan'),/keeping all λᵢ fixed/);
-  assert.doesNotMatch(html,/Chart\.js|<canvas|<output|<input/);
+  assert.equal((html.match(/<canvas\b/g)||[]).length,1);
+  assert.equal((html.match(/<form\b/g)||[]).length,1);
+  assert.match(html,/src="https:\/\/cdn\.jsdelivr\.net\/npm\/chart\.js@4\.5\.0\/dist\/chart\.umd\.min\.js"/);
 });
 
 test('HW10 Markov: assumptions, pointwise indicator inequality, expectation and positive division', () => {

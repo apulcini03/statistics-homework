@@ -1,0 +1,15 @@
+/* GBM experiment geometry; colors, typography and controls use shared tokens. */
+#gbm-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-4); }
+#gbm-form > div { min-width: 0; }
+#gbm-form label { display: block; }
+#gbm-form input { width: 100%; max-width: none; margin: var(--space-2) 0; }
+#gbm-actions, #gbm-limits { grid-column: 1 / -1; }
+#gbm-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+#gbm-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--space-3); }
+#gbm-summary > div { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-muted); min-width: 0; }
+#gbm-summary dt { font-weight: var(--weight-bold); }
+#gbm-summary dd { margin: 0; overflow-wrap: anywhere; }
+.gbm-chart { position: relative; width: 100%; min-width: 0; height: 400px; margin-block: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+.gbm-table { min-width: 480px; table-layout: fixed; font-size: var(--text-caption); }
+.gbm-table td, .gbm-table th { text-align: right; }
+@media (max-width: 600px) { .gbm-chart { height: 440px; } }

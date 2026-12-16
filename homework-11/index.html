@@ -5,19 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body class="homework-page">
   <header>
     <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
-    <p>Step 1 of 8 — Theoretical Background</p>
+    <p>Step 2 of 8 — Geometric Brownian Motion Simulation</p>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
-      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete here; simulations, numerical experiments and final empirical conclusions will be developed in later steps.</p>
+      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM simulation is available below; OU simulation, comparative experiments and final empirical conclusions will be developed in later steps.</p>
       <h3>Exercise 1</h3>
       <blockquote>Modify the previous simulation to generate (1) Geometric Brownian Motion and (2) Mean-Reverting (Ornstein–Uhlenbeck) processes, and compare their trajectories.</blockquote>
       <h3>Exercise 2</h3>
@@ -107,9 +109,55 @@
         </div>
         <p>Background reading: <a href="https://ocw.mit.edu/courses/18-642-topics-in-mathematics-with-applications-in-finance-fall-2024/pages/week-14/">MIT OpenCourseWare — stochastic calculus and SDEs</a>.</p>
       </section>
-      <section class="card" aria-labelledby="gbm-simulation" data-implementation="pending">
+      <section class="card" aria-labelledby="gbm-simulation">
         <h3 id="gbm-simulation">2. Geometric Brownian Motion Simulation</h3>
-        <p><strong>Not yet implemented.</strong> A later step will generate reproducible GBM trajectories using the exact grid transition, with explicit parameters and numerical safeguards. No simulated data or computed results are displayed in this step.</p>
+        <p>Synthetic illustrative simulation using exact GBM transitions on a uniform time grid. These parameters are educational examples, not real financial data.</p>
+        <form id="gbm-form" novalidate aria-describedby="gbm-limits">
+          <div><label for="gbm-initial">Initial value S₀</label><input id="gbm-initial" type="number" min="1e-100" max="1e100" step="any" value="100" required></div>
+          <div><label for="gbm-drift">Drift μ</label><input id="gbm-drift" type="number" min="-10" max="10" step="any" value="0.05" required></div>
+          <div><label for="gbm-volatility">Volatility σ</label><input id="gbm-volatility" type="number" min="0" max="5" step="any" value="0.20" required></div>
+          <div><label for="gbm-horizon">Time horizon T</label><input id="gbm-horizon" type="number" min="0.000001" max="100" step="any" value="1" required></div>
+          <div><label for="gbm-steps">Time steps</label><input id="gbm-steps" type="number" min="1" max="10000" step="1" value="252" required></div>
+          <div><label for="gbm-paths">Number of paths</label><input id="gbm-paths" type="number" min="1" max="5000" step="1" value="1000" required></div>
+          <div><label for="gbm-seed">Random seed</label><input id="gbm-seed" type="number" min="0" max="4294967295" step="1" value="42" required></div>
+          <div id="gbm-actions"><button id="gbm-run" type="submit">Run GBM Simulation</button><button id="gbm-reset" type="button">Reset</button><button id="gbm-cancel" type="button" disabled>Cancel Simulation</button></div>
+          <p id="gbm-limits">Limits: S₀ from 1e−100 to 1e100; μ from −10 to 10; σ from 0 to 5; T from 0.000001 to 100; 1–10000 steps; 1–5000 paths; at most 1000000 path-step transitions. Seeds are integers from 0 to 4294967295. No trajectories are silently truncated.</p>
+        </form>
+        <p id="gbm-feedback" role="status" aria-live="polite"></p>
+        <p>Operation status: <strong id="gbm-operation-status">Not run</strong>. Last complete model: <strong id="gbm-model-status">Not run</strong>.</p>
+        <p id="gbm-active">No complete ensemble is available yet.</p>
+        <p>Each path uses a separate block of a seeded, noncryptographic counter-based PRNG. Box–Muller consumes two uniforms per normal draw, without shared caches. Pseudorandom streams approximate independence. Repeating the same seed and parameters reproduces the same ensemble.</p>
+        <h4>Terminal Statistics at T</h4>
+        <p>Empirical variance uses the sample denominator M−1. For M=1, empirical variance and standard deviation are Undefined. Relative variance error is Undefined when the theoretical variance is zero. Display rounding does not change the stored values.</p>
+        <dl id="gbm-summary" aria-live="polite">
+          <div><dt>Number of paths</dt><dd id="gbm-stat-pathCount">—</dd></div>
+          <div><dt>Empirical mean</dt><dd id="gbm-stat-mean">—</dd></div>
+          <div><dt>Sample variance</dt><dd id="gbm-stat-variance">—</dd></div>
+          <div><dt>Sample standard deviation</dt><dd id="gbm-stat-standardDeviation">—</dd></div>
+          <div><dt>Minimum terminal value</dt><dd id="gbm-stat-minimum">—</dd></div>
+          <div><dt>Maximum terminal value</dt><dd id="gbm-stat-maximum">—</dd></div>
+          <div><dt>Theoretical mean</dt><dd id="gbm-stat-theoreticalMean">—</dd></div>
+          <div><dt>Theoretical variance</dt><dd id="gbm-stat-theoreticalVariance">—</dd></div>
+          <div><dt>Theoretical standard deviation</dt><dd id="gbm-stat-theoreticalStandardDeviation">—</dd></div>
+          <div><dt>Relative mean error (fraction)</dt><dd id="gbm-stat-relativeMeanError">—</dd></div>
+          <div><dt>Relative variance error (fraction)</dt><dd id="gbm-stat-relativeVarianceError">—</dd></div>
+        </dl>
+        <h4>Trajectories and Ensemble Means</h4>
+        <p id="gbm-plot-note">The chart will use the complete grid of each displayed path and all paths for the ensemble means.</p>
+        <p id="gbm-chart-warning" role="status"></p>
+        <div class="gbm-chart"><canvas id="gbm-chart" role="img" aria-label="Simulated GBM trajectories with theoretical and empirical ensemble means" aria-describedby="gbm-plot-note">The trajectory chart requires Chart.js. Equivalent numerical results are available in the statistics and observation tables.</canvas></div>
+        <p id="gbm-interpretation"></p>
+        <p>Numerical policy: transitions accumulate compensated log-returns. Positive states and nonzero variances must stay in the normal floating-point range (at least 2⁻¹⁰²²); unreliable overflow, underflow or nonadvancing time grids are reported as Unavailable. For positive volatility, σ√T must exceed an eight-epsilon log-rounding allowance scaled by 1+|log S₀|+|(μ−σ²/2)T|; smaller stochastic dispersion is Unavailable rather than reported as zero variability. These are declared precision limits, not clamps. A failed or cancelled run preserves the last complete ensemble.</p>
+        <h4>First Trajectory — Grid Observations</h4>
+        <p id="gbm-table-note"></p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="First GBM trajectory observations">
+          <table class="gbm-table" aria-describedby="gbm-table-note"><caption>Path 1 observations</caption><thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">Simulated value S_t</th></tr></thead><tbody id="gbm-observations-body"></tbody></table>
+        </div>
+        <h4>Terminal Values by Trajectory</h4>
+        <p id="gbm-terminal-note"></p>
+        <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="GBM terminal values">
+          <table class="gbm-table" aria-describedby="gbm-terminal-note"><caption>Terminal trajectory summary</caption><thead><tr><th scope="col">Path</th><th scope="col">Initial value S₀</th><th scope="col">Terminal value S_T</th></tr></thead><tbody id="gbm-terminal-body"></tbody></table>
+        </div>
       </section>
       <section class="card" aria-labelledby="ou-simulation" data-implementation="pending">
         <h3 id="ou-simulation">3. Ornstein–Uhlenbeck Simulation</h3>

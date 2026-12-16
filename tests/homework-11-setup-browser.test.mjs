@@ -23,19 +23,19 @@ async function screenshot(name){
   await writeFile(path.join(directory,name+'.png'),Buffer.from(shot.data,'base64'));
 }
 
-test('HW10 browser: English semantic page, shared design system and metadata-only namespace',async()=>{
+test('HW10 browser: English semantic page, shared design system and GBM-only implementation',async()=>{
   const state=await browser.evaluate(`({lang:document.documentElement.lang,title:document.title,
     identity:document.querySelector('header .site-identity').textContent,
     header:getComputedStyle(document.querySelector('header')).backgroundImage,
     links:[...document.querySelectorAll('nav a')].map(e=>e.hash.slice(1)),
     styles:[...document.querySelectorAll('link[rel=stylesheet]')].map(e=>e.getAttribute('href')),
     scripts:[...document.scripts].map(e=>e.getAttribute('src')),frozen:Object.isFrozen(StochasticProcessesHW10),
-    api:StochasticProcessesHW10,chart:typeof Chart,premature:document.querySelectorAll('canvas,input,select,textarea,button,form').length})`);
+    api:{academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps},premature:[...document.querySelectorAll('canvas,input,select,textarea,button,form')].filter(e=>!e.closest('section[aria-labelledby="gbm-simulation"]')).length})`);
   assert.equal(state.lang,'en');assert.equal(state.title,'HW 10 — Stochastic Processes, Poisson Limit & Probability Inequalities');
   assert.equal(state.identity,'Statistics for Cybersecurity');assert.match(state.header,/linear-gradient.*22, 59, 115/);
-  assert.deepEqual(state.links,sections);assert.deepEqual(state.styles,['../css/style.css']);assert.deepEqual(state.scripts,['script.js']);
-  assert.equal(state.frozen,true);assert.deepEqual(state.api,{academicHomework:10,step:1,totalSteps:8});
-  assert.equal(state.chart,'undefined');assert.equal(state.premature,0);
+  assert.deepEqual(state.links,sections);assert.deepEqual(state.styles,['../css/style.css','style.css']);assert.deepEqual(state.scripts,['https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js','script.js']);
+  assert.equal(state.frozen,true);assert.deepEqual(state.api,{academicHomework:10,step:2,totalSteps:8});
+  assert.equal(state.premature,0);
 });
 
 test('HW10 browser: first keyboard stop is the existing Back link with visible focus',async()=>{
@@ -66,20 +66,22 @@ test('HW10 browser: every internal anchor and actual Back navigation work',async
 });
 
 test('HW10 browser: complete static theory remains available with the scaffold script blocked',async()=>{
-  const before=await browser.evaluate("document.querySelector('main').textContent");
+  const theory=()=>browser.evaluate("[...document.querySelectorAll('section.card')].filter(e=>e.getAttribute('aria-labelledby')!=='gbm-simulation'&&e.getAttribute('aria-labelledby')!=='assignment').map(e=>e.textContent)");
+  const before=await theory();
   await browser.send('Network.enable');await browser.send('Network.setBlockedURLs',{urls:['*homework-11/script.js*','*cdn.jsdelivr.net*']});await openPage();
   assert.equal(await browser.evaluate('typeof StochasticProcessesHW10'),'undefined');
-  assert.equal(await browser.evaluate("document.querySelector('main').textContent"),before);
+  assert.deepEqual(await theory(),before);
   assert.equal(browser.exceptions.length,0);
   await browser.send('Network.setBlockedURLs',{urls:[]});await openPage();
   assert.equal(await browser.evaluate('Object.isFrozen(StochasticProcessesHW10)'),true);
 });
 
 for(const width of [320,375,768,1024,1440]){
-  test(`HW10 browser: theory, proofs and pending sections fit ${width}px without clipping`,async()=>{
+  test(`HW10 browser: theory comparison, proofs and pending sections fit ${width}px without clipping`,async()=>{
     await browser.viewport(width);
     for(let repeat=0;repeat<2;repeat++){
       await openPage();
+      await browser.waitFor('StochasticProcessesHW10.lastGBMResult !== null');
       const layout=await browser.evaluate(`(()=>{
         const insideScroll=e=>!!e.closest('.accounts-table-wrapper');
         const visible=e=>e.getBoundingClientRect().width>0;
@@ -94,11 +96,11 @@ for(const width of [320,375,768,1024,1440]){
     for(const id of ['gbm-ito','ou-transition','joint-rearranged','continuous-chebyshev']){
       await browser.evaluate(`document.getElementById('${id}').scrollIntoView({block:'center'})`);await screenshot(id+'-'+width);
     }
-    const table=await browser.evaluate(`(()=>{const e=document.querySelector('.accounts-table-wrapper');e.scrollIntoView({block:'center'});e.scrollLeft=e.scrollWidth;const r=e.getBoundingClientRect(),result={left:r.left,right:r.right,scroll:e.scrollLeft,caption:e.querySelector('caption').getBoundingClientRect().width,width:e.clientWidth};e.scrollLeft=0;return result;})()`);
+    const table=await browser.evaluate(`(()=>{const e=document.querySelector('section[aria-labelledby="trajectory-comparison"] .accounts-table-wrapper');e.scrollIntoView({block:'center'});e.scrollLeft=e.scrollWidth;const r=e.getBoundingClientRect(),result={left:r.left,right:r.right,scroll:e.scrollLeft,caption:e.querySelector('caption').getBoundingClientRect().width,width:e.clientWidth};e.scrollLeft=0;return result;})()`);
     assert.ok(table.left>=0&&table.right<=width+1);assert.ok(table.caption<=table.width+1);
     if(width<=375)assert.ok(table.scroll>0,'All comparison columns remain available through local scrolling');
     await screenshot('comparison-'+width);
-    assert.deepEqual(await browser.evaluate('StochasticProcessesHW10'),{academicHomework:10,step:1,totalSteps:8});
+    assert.deepEqual(await browser.evaluate('({academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps})'),{academicHomework:10,step:2,totalSteps:8});
     assert.equal(browser.exceptions.length,0);
   });
 }
