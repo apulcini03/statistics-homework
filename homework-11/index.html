@@ -13,13 +13,13 @@
   <header>
     <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
-    <p>Step 6 of 8 — Markov &amp; Chebyshev Inequalities</p>
+    <p>Step 7 of 8 — Scientific Experiments &amp; Conclusions</p>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
-      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations, their paired comparison and the multinomial-to-Poisson numerical experiment are available below. Analytic Markov and Chebyshev experiments are available below; final empirical conclusions will be developed in Step 7.</p>
+      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations, their paired comparison and the multinomial-to-Poisson numerical experiment are available below. Analytic Markov and Chebyshev experiments and the scientific synthesis of all three exercises are available below.</p>
       <h3>Exercise 1</h3>
       <blockquote>Modify the previous simulation to generate (1) Geometric Brownian Motion and (2) Mean-Reverting (Ornstein–Uhlenbeck) processes, and compare their trajectories.</blockquote>
       <h3>Exercise 2</h3>
@@ -463,9 +463,47 @@
       </section>
     </section>
 
-    <section class="card" aria-labelledby="conclusions" data-implementation="pending">
+    <section class="card" aria-labelledby="conclusions">
       <h2 id="conclusions">8. Scientific Results &amp; Conclusions</h2>
-      <p><strong>Not yet implemented.</strong> Theoretical proofs are complete in the sections above. This final section will integrate the future stochastic-process simulations, finite-n Poisson-limit experiments and probability-bound comparisons. No empirical findings or numerical conclusions are claimed at this stage.</p>
+      <p>The conclusions below distinguish mathematical results from finite numerical illustrations. Read them without running further calculations. Optional fixed comparisons reuse the existing engines and do not change any original experiment.</p>
+      <div class="comparison-actions"><button id="scientific-run" type="button">Run Scientific Comparisons</button><button id="scientific-cancel" type="button" disabled>Cancel</button><button id="scientific-reset" type="button">Reset Comparisons</button></div>
+      <p role="status"><strong id="scientific-operation-status">Not run</strong>: <span id="scientific-feedback">No additional simulations run automatically. Choose Run to populate the fixed comparison tables.</span></p>
+      <div id="scientific-tables" aria-busy="false">
+        <div id="conclusions-processes">
+          <h3>Exercise 1 — GBM vs Ornstein–Uhlenbeck</h3>
+          <p>GBM and OU describe different dynamics. GBM has multiplicative noise and remains positive for S₀&gt;0. Its marginal law is lognormal for positive time and nonzero volatility, and there is no restoring drift toward an equilibrium. OU has additive noise, permits negative values and is mean-reverting for θ&gt;0. Its theoretical mean approaches m and its variance approaches σ²/(2θ); for nonzero noise the limiting marginal law is Gaussian. Individual noisy OU paths continue to fluctuate rather than settling permanently at m.</p>
+          <p>Exact transitions sample the joint process law at grid points, subject to floating-point error. The Itô and integrating-factor proofs above justify the formulas; simulations illustrate them. A finite ensemble produces sampling fluctuations around the theoretical moments. Common random numbers preserve the two marginal laws and intentionally introduce dependence within each GBM/OU pair; distinct pair streams approximate independent replications. Matching numerical volatility values does not imply matching fluctuations because the models use different units and scales.</p>
+          <p id="scientific-process-parameters"><strong>Fixed configurations:</strong> T=5, N=500, M=200, seed=42. GBM: S₀=100, μ=0.05, σ=0.20. OU: X₀=5, m=0, σ=1; A uses θ=1.5 and B uses θ=3. Each configuration uses the existing paired simulation and the same stream assignment. All 200 paths contribute; empirical variance uses M−1.</p>
+          <div class="accounts-table-wrapper"><table class="scientific-wide"><caption>Final-time moments: empirical versus theoretical</caption><thead><tr><th scope="col">Configuration</th><th scope="col">Process</th><th scope="col">Empirical mean</th><th scope="col">Theoretical mean</th><th scope="col">Empirical variance</th><th scope="col">Theoretical variance</th></tr></thead><tbody id="scientific-processes-body"></tbody></table></div>
+          <p>For OU, E[X_t]−m=(X₀−m)exp(−θt). Increasing θ at fixed noise intensity shortens the mean-deviation half-life ln(2)/θ and reduces the stationary variance σ²/(2θ). The half-life is not a guaranteed hitting time for an individual path. Finite-time variance and stationary variance are displayed separately.</p>
+          <div class="accounts-table-wrapper"><table class="scientific-wide"><caption>Mean reversion: θ=1.5 versus θ=3</caption><thead><tr><th scope="col">θ</th><th scope="col">Half-life</th><th scope="col">Theoretical mean at T</th><th scope="col">Theoretical variance at T</th><th scope="col">Stationary variance</th><th scope="col">Empirical mean at T</th><th scope="col">Empirical variance at T</th></tr></thead><tbody id="scientific-reversion-body"></tbody></table></div>
+        </div>
+        <div id="conclusions-poisson">
+          <h3>Exercise 2 — Multinomial-to-Poisson Limit</h3>
+          <p>The multinomial distribution models counts in mutually exclusive categories, with a residual category collecting the remaining outcomes. For fixed λᵢ and fixed rare counts, probabilities pᵢ=λᵢ/n decrease as n grows. Each binomial marginal converges to Poisson(λᵢ), and the joint rare-count PMF converges to the product of Poisson PMFs. Finite-n rare counts remain dependent; the limiting Poisson counts are independent. Independence follows from the joint factorization proved above, not from covariance approaching zero alone.</p>
+          <p><strong>Fixed comparison:</strong> λ₁=2, λ₂=3, j₁=1, j₂=2, with n=10,20,50,100,500,1000. The limit is 9exp(−5) and covariance is −6/n. These are analytic finite-n PMF evaluations, not empirical frequencies or Monte Carlo samples. Finite probabilities need not equal their limit; a numerical table illustrates rather than proves convergence. Error monotonicity on one selected grid is not a general theorem.</p>
+          <div class="accounts-table-wrapper"><table class="scientific-probabilities"><caption>Fixed-count multinomial probabilities and independent Poisson limit</caption><thead><tr><th scope="col">n</th><th scope="col">Multinomial probability</th><th scope="col">Poisson limit</th><th scope="col">Absolute error</th><th scope="col">Covariance</th></tr></thead><tbody id="scientific-poisson-body"></tbody></table></div>
+        </div>
+        <div id="conclusions-inequalities">
+          <h3>Exercise 3 — Markov &amp; Chebyshev Inequalities</h3>
+          <p>Markov requires a nonnegative variable with finite expectation and a&gt;0. Chebyshev requires finite variance and a positive deviation threshold; it applies to signed variables by applying Markov to (X−μ)². Both give upper bounds rather than exact probabilities in general. Their validity does not require a particular discrete or continuous family. The indicator proofs and continuous integral versions above provide the mathematical justification; threshold comparisons are illustrations, not general proofs.</p>
+          <p><strong>Fixed threshold comparison:</strong> Exponential(rate=1), a=0.5,1,2,3. Exact continuous tail probabilities come from the existing exponential CDF/survival formulas. The raw bounds are E[X]/a and Var(X)/a²; effective bounds also use P≤1. A raw bound at least 1 adds no information beyond this universal bound. For zero variance and positive a, the Chebyshev probability and bound are both zero.</p>
+          <div class="accounts-table-wrapper"><table class="scientific-probabilities"><caption>Markov: Exponential(rate=1), event X≥a</caption><thead><tr><th scope="col">a</th><th scope="col">Actual probability</th><th scope="col">Raw bound</th><th scope="col">Effective bound</th><th scope="col">Effective − actual</th></tr></thead><tbody id="scientific-markov-body"></tbody></table></div>
+          <div class="accounts-table-wrapper"><table class="scientific-probabilities"><caption>Chebyshev: Exponential(rate=1), event |X−1|≥a</caption><thead><tr><th scope="col">a</th><th scope="col">Actual probability</th><th scope="col">Raw bound</th><th scope="col">Effective bound</th><th scope="col">Effective − actual</th></tr></thead><tbody id="scientific-chebyshev-body"></tbody></table></div>
+          <p>Bounds may be conservative, but equality is attainable. The existing Markov example places masses 3/4 and 1/4 at 0 and a=2. The existing Chebyshev example has μ=−1, a=2 and masses 1/8,3/4,1/8 at μ−a,μ,μ+a. Each law has total probability 1; each actual probability equals its raw bound, 1/4.</p>
+          <div class="accounts-table-wrapper"><table class="scientific-probabilities"><caption>Existing discrete equality examples at a=2</caption><thead><tr><th scope="col">Example</th><th scope="col">Actual probability</th><th scope="col">Raw bound</th><th scope="col">Effective bound</th><th scope="col">Verification</th></tr></thead><tbody id="scientific-equality-body"></tbody></table></div>
+        </div>
+        <p id="scientific-observations">No numerical comparisons have been run. The scientific conclusions remain available above.</p>
+      </div>
+      <div id="conclusions-limitations">
+        <h3>Overall Conclusions &amp; Limitations</h3>
+        <p>The three exercises connect exact stochastic models, a distributional limit and distribution-free bounds. Proofs establish their general validity under stated assumptions; finite numerical experiments support interpretation without replacing those proofs.</p>
+        <ul>
+          <li><strong>GBM/OU:</strong> finite numbers of trajectories produce sampling error. The seeded PRNG is noncryptographic; floating-point arithmetic has a finite range and precision. Exact grid transitions do not reveal the continuous path between observations. Scales and units differ, and dependence within paired paths is intentional.</li>
+          <li><strong>Poisson limit:</strong> numerical experiments use finite n, fixed λ parameters and fixed counts. Marginal plots may omit tails without renormalizing them. Very small probabilities can underflow; the existing log diagnostics distinguish representation limits from impossible events. Covariance alone does not establish independence.</li>
+          <li><strong>Inequalities:</strong> upper bounds can be conservative and require the stated moment assumptions and positive thresholds. Raw bounds and effective bounds have different meanings. Analytic probabilities still incur floating-point rounding; nonrepresentable quantities are reported rather than silently replaced.</li>
+        </ul>
+      </div>
     </section>
   </main>
   <footer>Statistics — HW 10: Stochastic Processes, Poisson Limit &amp; Probability Inequalities</footer>

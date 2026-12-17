@@ -50,3 +50,10 @@
 .inequality-results { min-width: 420px; }
 .inequality-results td { text-align: right; }
 .inequality-chart { position: relative; width: 100%; min-width: 0; height: 280px; margin-block: var(--space-5); }
+
+/* Scientific conclusions reuse local table scrolling; numerical columns stay aligned. */
+.scientific-wide { min-width: 1000px; }
+.scientific-probabilities { min-width: 720px; }
+:is(.scientific-wide,.scientific-probabilities) td:not(:first-child) { text-align: right; }
+#scientific-tables > div { margin-block: var(--space-5); min-width: 0; }
+:is(.scientific-wide,.scientific-probabilities) td { white-space: nowrap; overflow-wrap: normal; }

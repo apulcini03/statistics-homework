@@ -45,7 +45,7 @@ test('HW10 structure: original assignments, three exercises, eight sections and 
   for (const id of ['exercise-1','exercise-2','exercise-3']) assert.match(element(id), /Exercise [123]/);
   const assignment = card('assignment');
   for (const concept of [/Geometric Brownian Motion/,/Ornstein–Uhlenbeck/,/Multinomial/,/Markov/,/Chebyshev/]) assert.match(assignment,concept);
-  assert.match(strip(html), /Step 6 of 8/); assert.match(strip(html), /Back to homepage/);
+  assert.match(strip(html), /Step 7 of 8/); assert.match(strip(html), /Back to homepage/);
 });
 
 test('HW10 HTML: balanced elements, unique IDs, accessible references and resolvable local links', () => {
@@ -66,13 +66,13 @@ test('HW10 HTML: balanced elements, unique IDs, accessible references and resolv
 test('HW10 namespace: immutable metadata and GBM/OU APIs are browser-independent; other experiments remain absent', () => {
   const context=vm.createContext({}); new vm.Script(source).runInContext(context);
   const api=vm.runInContext('StochasticProcessesHW10',context);
-  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,6,8]);
+  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,7,8]);
   assert.ok(Object.isFrozen(api));
   for(const name of ['createSeededRandom','sampleStandardNormal','gbmExactStep','simulateGBMPath','simulateGBMEnsemble','gbmTheoreticalMoments','summarizeGBMEnsemble','ouExactStep','simulateOUPath','simulateOUEnsemble','ouTheoreticalMoments','summarizeOUEnsemble','simulatePairedGBMOU','summarizeGBMOUComparison','buildGBMOUComparisonSeries','compareTheoreticalMoments','poissonPMF','binomialPMF','multinomialRareJointPMF','poissonLimitJointPMF','multinomialRareMoments','buildPoissonLimitComparison','summarizePoissonLimit']) assert.equal(typeof api[name],'function');
   assert.equal(api.lastGBMResult,null);assert.equal(api.lastOUResult,null);assert.equal(api.lastComparisonResult,null);assert.equal(api.lastPoissonLimitResult,null);
   assert.doesNotMatch(source,/Math\.random\s*\(/);
   for(const name of ['buildMarkovExperiment','buildChebyshevExperiment'])assert.equal(typeof api[name],'function');
-  for(const id of ['conclusions']) assert.doesNotMatch(html.slice(html.indexOf(`<section class="card" aria-labelledby="${id}"`),html.indexOf('</section>',html.indexOf(`<section class="card" aria-labelledby="${id}"`))),/<(?:canvas|form|input|button)\b/i);
+  const start=html.indexOf('<section class="card" aria-labelledby="conclusions"');assert.doesNotMatch(html.slice(start,html.indexOf('</section>',start)),/<(?:canvas|form|input|select|textarea)\b/i);assert.equal(typeof api.buildScientificComparisons,'function');
 });
 
 test('HW10 Wiener process: independent stationary Gaussian increments and continuous paths', () => {
@@ -176,8 +176,8 @@ test('HW10 binomial marginal: single-category mass converges with fixed count an
   assert.match(element('binomial-marginal'),/does not replace.*multivariate proof/);
 });
 
-test('HW10 pending experiments: clear placeholders without generated or hardcoded empirical results', () => {
-  for(const id of ['conclusions']) assert.match(card(id),/Not yet implemented/);
+test('HW10 implemented experiments: scientific conclusions without hardcoded empirical results or new charts', () => {
+  assert.match(card('conclusions'),/Overall Conclusions/);assert.doesNotMatch(card('conclusions'),/Not yet implemented/);
   assert.match(element('poisson-experiment-plan'),/Deterministic Probability Experiment/);assert.match(element('poisson-experiment-plan'),/Run Limit Comparison/);
   assert.match(card('trajectory-comparison'),/Common random numbers/);assert.match(card('trajectory-comparison'),/Run Comparison/);
   assert.match(element('poisson-experiment-plan'),/keeping all λᵢ fixed/);

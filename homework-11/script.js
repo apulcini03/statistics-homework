@@ -747,13 +747,44 @@ const StochasticProcessesHW10 = (() => {
   function resetMarkovExperiment(){return runMarkovExperiment(inequalityDefaults);}
   function resetChebyshevExperiment(){return runChebyshevExperiment(inequalityDefaults);}
 
-  return Object.freeze({academicHomework:10,step:6,totalSteps:8,limits,defaults,NumericalError,
+  // Scientific synthesis orchestrates existing engines; it defines no new sampling or probability algorithm.
+  const scientificConfigurations=Object.freeze([comparisonConfigurations.default,comparisonConfigurations.faster]);
+  function* generateScientificComparisons(){
+    const processes=[];
+    for(const parameters of scientificConfigurations){
+      const result=yield* generatePairedGBMOU(parameters);
+      processes.push(Object.freeze({parameters:result.parameters,gbm:result.summary.gbm,ou:result.summary.ou}));yield;
+    }
+    const poisson=buildPoissonLimitComparison(poissonLimitDefaults);
+    const thresholds=Object.freeze([0.5,1,2,3].map(threshold=>{
+      const parameters={...inequalityDefaults,threshold};return Object.freeze({threshold,markov:buildMarkovExperiment(parameters),chebyshev:buildChebyshevExperiment(parameters)});
+    }));
+    const sharp={...inequalityDefaults,distribution:'sharp',probability:0.25,amplitude:2,threshold:2};
+    return Object.freeze({status:'Valid',complete:true,processes:Object.freeze(processes),
+      poisson:Object.freeze({parameters:poisson.parameters,rows:poisson.convergenceRows}),thresholds,
+      equality:Object.freeze({markov:buildMarkovExperiment({...sharp,center:0}),chebyshev:buildChebyshevExperiment({...sharp,center:-1})})});
+  }
+  /** Pure fixed-configuration synthesis, using the same streams and exact transitions as Step 4. */
+  const buildScientificComparisons=()=>drain(generateScientificComparisons());
+  let lastScientificResult=null,scientificRevision=0;
+  /** A separate atomic transaction reuses the established generator/scheduler protocol. */
+  async function runScientificComparisonsAsync(options={}){
+    const token=++scientificRevision,generator=generateScientificComparisons(),schedule=options.yieldControl||(()=>new Promise(resolve=>setTimeout(resolve,0)));
+    const check=()=>{if(token!==scientificRevision||options.isCancelled?.())throw abortError();};let step;
+    do{check();step=generator.next();if(!step.done)await schedule();}while(!step.done);
+    check();lastScientificResult=step.value;return step.value;
+  }
+  function cancelScientificComparisons(){scientificRevision++;return lastScientificResult;}
+  function resetScientificComparisons(){cancelScientificComparisons();lastScientificResult=null;return null;}
+
+  return Object.freeze({academicHomework:10,step:7,totalSteps:8,limits,defaults,NumericalError,
     validateGBMParameters,createSeededRandom,sampleStandardNormal,gbmExactStep,simulateGBMPath,
     simulateGBMEnsemble,gbmTheoreticalMoments,summarizeGBMEnsemble,runGBMSimulationAsync,cancelGBMSimulation,resetGBMSimulation,
     ouDefaults,ouLimits,validateOUParameters,ouExactStep,simulateOUPath,simulateOUEnsemble,ouTheoreticalMoments,summarizeOUEnsemble,
     runOUSimulationAsync,cancelOUSimulation,resetOUSimulation,
     comparisonLimits,comparisonDefaults,comparisonConfigurations,validateComparisonParameters,simulatePairedGBMOU,summarizeGBMOUComparison,buildGBMOUComparisonSeries,compareTheoreticalMoments,
     runGBMOUComparisonAsync,cancelGBMOUComparison,resetGBMOUComparison,get lastComparisonResult(){return lastComparisonResult;},
+    scientificConfigurations,buildScientificComparisons,runScientificComparisonsAsync,cancelScientificComparisons,resetScientificComparisons,get lastScientificResult(){return lastScientificResult;},
     inequalityDefaults,inequalityTolerance,computeMarkovBound,computeChebyshevBound,bernoulliMoments,bernoulliUpperTail,bernoulliChebyshevTail,exponentialMoments,exponentialUpperTail,exponentialChebyshevTail,validateInequalityParameters,buildMarkovExperiment,buildChebyshevExperiment,runMarkovExperiment,runChebyshevExperiment,resetMarkovExperiment,resetChebyshevExperiment,
     get lastMarkovResult(){return lastMarkovResult;},get lastChebyshevResult(){return lastChebyshevResult;},
     poissonLimitDefaults,poissonLimitLimits,validatePoissonLimitParameters,poissonPMF,binomialPMF,multinomialRareJointPMF,poissonLimitJointPMF,multinomialRareMoments,
@@ -976,4 +1007,31 @@ function initializeInequalityUI(kind){
   byId('distribution').addEventListener('change',selection);
   byId('form').addEventListener('input',()=>feedback('Pending','Edits are not applied. The last complete comparison remains displayed.'));
   controls(api.inequalityDefaults);feedback('Not run','Choose parameters and evaluate the analytic bound. No random sampling is used.');
+}
+
+if(typeof document!=='undefined'&&document.getElementById('scientific-run'))initializeScientificUI();
+function initializeScientificUI(){
+  const api=StochasticProcessesHW10,byId=id=>document.getElementById('scientific-'+id),format=x=>x===null?'Undefined':Number(x.toPrecision(12)).toString();
+  let token=0,running=false;
+  function busy(value){running=value;byId('run').disabled=value;byId('cancel').disabled=!value;byId('tables').setAttribute('aria-busy',String(value));}
+  function feedback(status,message){byId('operation-status').textContent=status;byId('feedback').textContent=message;}
+  function table(name,rows){const fragment=document.createDocumentFragment();for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=typeof value==='number'?format(value):value;tr.append(td);}fragment.append(tr);}return[byId(name+'-body'),fragment];}
+  function render(r){const rows=[];
+    for(const [i,result]of r.processes.entries())for(const kind of ['gbm','ou']){const s=result[kind];rows.push([i===0?'A: θ=1.5':'B: θ=3',kind.toUpperCase(),s.mean,s.theoreticalMean,s.variance,s.theoreticalVariance]);}
+    const fragments=[table('processes',rows),table('reversion',r.processes.map(r=>[r.parameters.ou.meanReversion,r.ou.halfLife,r.ou.theoreticalMean,r.ou.theoreticalVariance,r.ou.stationaryVariance,r.ou.mean,r.ou.variance])),
+      table('poisson',r.poisson.rows.map(row=>[row.n,row.multinomial.value,row.poissonLimit.value,row.absoluteError.value,row.covariance])),
+      ...['markov','chebyshev'].map(kind=>table(kind,r.thresholds.map(row=>[row.threshold,row[kind].actualProbability,row[kind].rawBound,row[kind].effectiveBound,row[kind].gap]))),
+      table('equality',['markov','chebyshev'].map(kind=>{const x=r.equality[kind];return[kind==='markov'?'Markov: {0,2}':'Chebyshev: {−3,−1,1}',x.actualProbability,x.rawBound,x.effectiveBound,x.verificationStatus];}))];
+    for(const [body,fragment]of fragments)body.replaceChildren(fragment);
+    const errors=r.poisson.rows.map(row=>row.absoluteError.value),decreases=errors.slice(1).every((e,i)=>e<errors[i]);
+    byId('observations').textContent=`For these fixed parameters, the absolute joint-PMF error ${decreases?'decreases at every listed n':'does not decrease at every listed n'}. This observation is specific to this grid and is not a universal monotonicity theorem. The two GBM rows use identical parameters and streams; only OU θ changes. Empirical moment differences are finite-ensemble fluctuations, not identities or a distributional test. Threshold and equality rows contain analytic probabilities, not Monte Carlo estimates.`;
+  }
+  byId('run').addEventListener('click',async()=>{if(running)return;const current=++token;busy(true);feedback('Running','Computing fixed comparisons. The previous complete tables remain visible.');
+    try{const r=await api.runScientificComparisonsAsync();if(current!==token)return;render(r);feedback('Valid','All six tables use one complete, reproducible comparison.');}
+    catch(error){if(current!==token)return;feedback(error.status||'Unavailable',`${error.status||'Unavailable'}: ${error.message} Previous complete results were preserved.`);}
+    finally{if(current===token)busy(false);}
+  });
+  byId('cancel').addEventListener('click',()=>{token++;api.cancelScientificComparisons();busy(false);feedback('Cancelled','Scientific comparisons cancelled. Previous complete results were preserved.');});
+  byId('reset').addEventListener('click',()=>{token++;api.resetScientificComparisons();busy(false);for(const name of ['processes','reversion','poisson','markov','chebyshev','equality'])byId(name+'-body').replaceChildren();byId('observations').textContent='No numerical comparisons have been run. The scientific conclusions remain available above.';feedback('Not run','Fixed comparisons have been reset. Original experiments are unchanged.');});
+  busy(false);
 }

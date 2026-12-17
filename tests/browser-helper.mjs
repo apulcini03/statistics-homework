@@ -7,6 +7,17 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
+// Chrome descendants such as Crashpad/updaters can retain the inherited stderr
+// descriptor after Chrome exits. Release our pipe without terminating those services.
+export async function stopBrowserProcess(chrome) {
+  if (chrome?.pid && chrome.exitCode === null && chrome.signalCode === null) {
+    const exited = new Promise(resolve => chrome.once('exit', resolve));
+    chrome.kill();
+    await exited;
+  }
+  chrome?.stderr?.destroy();
+}
+
 export async function startBrowser() {
   const profile = await mkdtemp(path.join(tmpdir(), 'statistics-tests-'));
   const server = createServer(async (request, response) => {
@@ -29,11 +40,7 @@ export async function startBrowser() {
   const exceptions = [];
   const close = async () => {
     socket?.close();
-    if (chrome && chrome.exitCode === null) {
-      const exited = new Promise(resolve => chrome.once('exit', resolve));
-      chrome.kill();
-      await exited;
-    }
+    await stopBrowserProcess(chrome);
     await new Promise(resolve => server.close(resolve));
     await rm(profile, { recursive: true, force: true });
   };

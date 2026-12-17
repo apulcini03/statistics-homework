@@ -115,7 +115,7 @@ test('GBM chart construction failure cleans partial instances while complete num
 });
 test('GBM experiment cannot alter OU state, theoretical comparison, Poisson or probability-inequality sections',async()=>{
  assert.deepEqual(await theoryText(),theory);assert.equal(await browser.evaluate('StochasticProcessesHW10.lastOUResult===window.initialOUResult'),true);
- assert.equal(await browser.evaluate("[...document.querySelectorAll('canvas,input,button,form')].filter(e=>!e.closest('section[aria-labelledby=\"gbm-simulation\"],section[aria-labelledby=\"ou-simulation\"],section[aria-labelledby=\"trajectory-comparison\"],section[aria-labelledby=\"poisson-limit\"],section[aria-labelledby=\"markov-inequality\"],section[aria-labelledby=\"chebyshev-inequality\"]')).length"),0);
+ assert.equal(await browser.evaluate("[...document.querySelectorAll('canvas,input,button,form')].filter(e=>!e.closest('section[aria-labelledby=\"gbm-simulation\"],section[aria-labelledby=\"ou-simulation\"],section[aria-labelledby=\"trajectory-comparison\"],section[aria-labelledby=\"poisson-limit\"],section[aria-labelledby=\"markov-inequality\"],section[aria-labelledby=\"chebyshev-inequality\"],section[aria-labelledby=\"conclusions\"]')).length"),0);
  assert.equal(await browser.evaluate("['buildMarkovExperiment','buildChebyshevExperiment'].some(k=>typeof StochasticProcessesHW10[k]!=='function')"),false);
 });
 for(const width of [320,375,768,1024,1440]){
