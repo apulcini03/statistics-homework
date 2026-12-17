@@ -39,3 +39,14 @@
 .limit-values td:not(:first-child) { text-align: right; }
 .limit-convergence { min-width: 1150px; }
 .limit-joint { min-width: 720px; }
+
+/* Independent analytic-bound experiments use shared controls and locally scrollable results. */
+.inequality-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-4); }
+.inequality-form > div { min-width: 0; }
+.inequality-form > div[hidden] { display: none; }
+.inequality-form label { display: block; }
+.inequality-form input, .inequality-form select { width: 100%; max-width: none; margin-block: var(--space-2); }
+.inequality-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); grid-column: 1 / -1; }
+.inequality-results { min-width: 420px; }
+.inequality-results td { text-align: right; }
+.inequality-chart { position: relative; width: 100%; min-width: 0; height: 280px; margin-block: var(--space-5); }

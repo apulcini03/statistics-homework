@@ -13,13 +13,13 @@
   <header>
     <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
-    <p>Step 5 of 8 — Multinomial-to-Poisson Limit</p>
+    <p>Step 6 of 8 — Markov &amp; Chebyshev Inequalities</p>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
-      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations, their paired comparison and the multinomial-to-Poisson numerical experiment are available below. Probability-inequality experiments and final empirical conclusions will be developed in later steps.</p>
+      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations, their paired comparison and the multinomial-to-Poisson numerical experiment are available below. Analytic Markov and Chebyshev experiments are available below; final empirical conclusions will be developed in Step 7.</p>
       <h3>Exercise 1</h3>
       <blockquote>Modify the previous simulation to generate (1) Geometric Brownian Motion and (2) Mean-Reverting (Ornstein–Uhlenbeck) processes, and compare their trajectories.</blockquote>
       <h3>Exercise 2</h3>
@@ -384,6 +384,30 @@
           <p>Dividing by the positive number a proves the stated inequality. The proof does not require a density or a particular distribution.</p>
         </div>
         <p>Every probability is at most 1, so the useful upper bound is min(1,E[X]/a). If E[X]/a ≥ 1, the Markov bound alone is uninformative. Nonnegativity is essential; the inequality cannot be applied directly to an arbitrary signed variable.</p>
+
+        <p>Bernoulli(p) has E[X]=p and Var(X)=p(1−p). Exponential(rate=λ) has E[X]=1/λ and Var(X)=1/λ². These analytic moments and exact tail probabilities provide discrete and continuous comparisons.</p>
+        <p class="formula">Sharp Markov law: P(X=a)=p, P(X=0)=1−p ⇒ E[X]=pa and P(X≥a)=p=E[X]/a, for a&gt;0 and 0≤p≤1.</p>
+        <div id="markov-bound-experiment">
+          <h4>Analytic Markov Experiment</h4>
+          <p>Compare an actual probability with its raw moment bound and the effective bound min(1, raw bound). A bound above 1 is not a probability. All inputs must be finite: a &gt; 0, rate λ &gt; 0, 0 ≤ p ≤ 1 and L &gt; 0. Nonrepresentable moments or ratios are reported as Unavailable; no partial result replaces a valid comparison.</p>
+          <form id="markov-bound-form" class="inequality-form" novalidate>
+            <div><label for="markov-bound-distribution">Distribution</label><select id="markov-bound-distribution"><option value="exponential">Exponential</option><option value="bernoulli">Bernoulli</option><option value="sharp">Sharp discrete example</option></select></div>
+            <div><label for="markov-bound-rate">Exponential rate λ</label><input id="markov-bound-rate" type="number" step="any" value="1"></div>
+            <div><label for="markov-bound-probability">Probability p</label><input id="markov-bound-probability" type="number" step="any" value="0.25"></div>
+            <div><label for="markov-bound-amplitude">Support distance L</label><input id="markov-bound-amplitude" type="number" step="any" value="2"></div>
+            <div><label for="markov-bound-center">Center μ (symmetric law)</label><input id="markov-bound-center" type="number" step="any" value="0"></div>
+            <div><label for="markov-bound-threshold">Threshold a</label><input id="markov-bound-threshold" type="number" step="any" value="2"></div>
+            <div class="inequality-actions"><button id="markov-bound-run" type="submit">Evaluate Markov Bound</button><button id="markov-bound-reset" type="button">Reset</button><button id="markov-bound-equality" type="button">Load Equality Example</button></div>
+          </form>
+          <p role="status"><strong id="markov-bound-operation-status">Not run</strong>: <span id="markov-bound-feedback">Choose parameters and evaluate the analytic bound. No random sampling is used.</span></p>
+          <p id="markov-bound-active">No comparison has been evaluated.</p>
+          <div class="accounts-table-wrapper"><table class="inequality-results"><caption>Markov probability and bounds</caption><thead><tr><th scope="col">Quantity</th><th scope="col">Value</th></tr></thead><tbody id="markov-bound-results-body"></tbody></table></div>
+          <p id="markov-bound-support"></p>
+          <div class="inequality-chart"><canvas id="markov-bound-chart" role="img" aria-label="Actual probability and effective Markov upper bound">Analytic values are available in the results table.</canvas></div>
+          <p id="markov-bound-chart-warning" role="status"></p>
+          <p id="markov-bound-interpretation">The probability is analytic. Numerical evaluation illustrates the proof above and is not a new proof.</p>
+          <p>The numerical comparison uses 64 machine epsilons relative to the larger compared value, with no fixed absolute floor. Exact-zero events are distinguished from positive tails lost to underflow; log probabilities remain visible. Very small positive probabilities may be marked Subnormal or Underflow. Such representation limits do not establish mathematical equality.</p>
+        </div>
       </section>
       <section class="card" aria-labelledby="chebyshev-inequality">
         <h3 id="chebyshev-inequality">7. Chebyshev's Inequality</h3>
@@ -409,7 +433,32 @@
         </div>
         <div id="inequality-connections">
           <h4>Connection to the Other Exercises</h4>
-          <p>Markov needs nonnegativity and an expectation; Chebyshev also uses a variance. Both provide upper probability bounds from moments without requiring the full distribution, and both can be conservative. A Poisson count is nonnegative, whereas an OU marginal may be negative: for a signed variable, Markov can instead be applied to a suitable nonnegative transformation, as in the Chebyshev proof. No numerical bounds are evaluated in this step.</p>
+          <p>Markov needs nonnegativity and an expectation; Chebyshev also uses a variance. Both provide upper probability bounds from moments without requiring the full distribution, and both can be conservative. A Poisson count is nonnegative, whereas an OU marginal may be negative: for a signed variable, Markov can instead be applied to a suitable nonnegative transformation, as in the Chebyshev proof. The independent analytic experiments below evaluate these bounds without changing the stochastic-process experiments.</p>
+        </div>
+
+        <p>Bernoulli(p) has E[X]=p and Var(X)=p(1−p). Exponential(rate=λ) has E[X]=1/λ and Var(X)=1/λ². These analytic moments and exact tail probabilities provide discrete and continuous comparisons.</p>
+        <p class="formula">Sharp Chebyshev law: P(X=μ−a)=p/2, P(X=μ)=1−p, P(X=μ+a)=p/2 ⇒ Var(X)=pa² and P(|X−μ|≥a)=p=Var(X)/a².</p>
+        <p>The three masses sum to 1. This symmetric law permits negative values and has zero variance when p=0. In the interactive sharp example, L fixes the support distance independently of the event threshold a; choose a=L to attain equality.</p>
+        <div id="chebyshev-bound-experiment">
+          <h4>Analytic Chebyshev Experiment</h4>
+          <p>Compare an actual probability with its raw moment bound and the effective bound min(1, raw bound). A bound above 1 is not a probability. All inputs must be finite: a &gt; 0, rate λ &gt; 0, 0 ≤ p ≤ 1 and L &gt; 0. Nonrepresentable moments or ratios are reported as Unavailable; no partial result replaces a valid comparison.</p>
+          <form id="chebyshev-bound-form" class="inequality-form" novalidate>
+            <div><label for="chebyshev-bound-distribution">Distribution</label><select id="chebyshev-bound-distribution"><option value="exponential">Exponential</option><option value="bernoulli">Bernoulli</option><option value="sharp">Sharp discrete example</option></select></div>
+            <div><label for="chebyshev-bound-rate">Exponential rate λ</label><input id="chebyshev-bound-rate" type="number" step="any" value="1"></div>
+            <div><label for="chebyshev-bound-probability">Probability p</label><input id="chebyshev-bound-probability" type="number" step="any" value="0.25"></div>
+            <div><label for="chebyshev-bound-amplitude">Support distance L</label><input id="chebyshev-bound-amplitude" type="number" step="any" value="2"></div>
+            <div><label for="chebyshev-bound-center">Center μ (symmetric law)</label><input id="chebyshev-bound-center" type="number" step="any" value="0"></div>
+            <div><label for="chebyshev-bound-threshold">Deviation threshold a</label><input id="chebyshev-bound-threshold" type="number" step="any" value="2"></div>
+            <div class="inequality-actions"><button id="chebyshev-bound-run" type="submit">Evaluate Chebyshev Bound</button><button id="chebyshev-bound-reset" type="button">Reset</button><button id="chebyshev-bound-equality" type="button">Load Equality Example</button></div>
+          </form>
+          <p role="status"><strong id="chebyshev-bound-operation-status">Not run</strong>: <span id="chebyshev-bound-feedback">Choose parameters and evaluate the analytic bound. No random sampling is used.</span></p>
+          <p id="chebyshev-bound-active">No comparison has been evaluated.</p>
+          <div class="accounts-table-wrapper"><table class="inequality-results"><caption>Chebyshev probability and bounds</caption><thead><tr><th scope="col">Quantity</th><th scope="col">Value</th></tr></thead><tbody id="chebyshev-bound-results-body"></tbody></table></div>
+          <p id="chebyshev-bound-support"></p>
+          <div class="inequality-chart"><canvas id="chebyshev-bound-chart" role="img" aria-label="Actual probability and effective Chebyshev upper bound">Analytic values are available in the results table.</canvas></div>
+          <p id="chebyshev-bound-chart-warning" role="status"></p>
+          <p id="chebyshev-bound-interpretation">The probability is analytic. Numerical evaluation illustrates the proof above and is not a new proof.</p>
+          <p>The numerical comparison uses 64 machine epsilons relative to the larger compared value, with no fixed absolute floor. Exact-zero events are distinguished from positive tails lost to underflow; log probabilities remain visible. Very small positive probabilities may be marked Subnormal or Underflow. Such representation limits do not establish mathematical equality.</p>
         </div>
       </section>
     </section>

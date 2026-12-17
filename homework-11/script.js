@@ -662,13 +662,100 @@ const StochasticProcessesHW10 = (() => {
   function runPoissonLimitComparison(parameters){const result=buildPoissonLimitComparison(parameters);lastPoissonLimitResult=result;return result;}
   function resetPoissonLimitComparison(){return runPoissonLimitComparison(poissonLimitDefaults);}
 
-  return Object.freeze({academicHomework:10,step:5,totalSteps:8,limits,defaults,NumericalError,
+  // Analytic probability bounds. These routines do not sample or modify simulation state.
+  const inequalityDefaults=Object.freeze({distribution:'exponential',rate:1,probability:0.25,amplitude:2,center:0,threshold:2});
+  const inequalityTolerance=64*Number.EPSILON;
+  function nonnegative(value,name){finite(value,name);if(value<0)invalid(`${name} must be nonnegative.`);return value;}
+  function probabilityParameter(p){finite(p,'Probability');if(p<0||p>1)invalid('Probability must lie in [0,1].');return p;}
+  // Normal-range quantities are required for moments/bounds; probabilities retain log diagnostics.
+  function boundResult(rawBound){normal(rawBound,'Raw bound',true);return Object.freeze({status:'Valid',rawBound,effectiveBound:Math.min(1,rawBound),informative:rawBound<1});}
+  /** Markov requires a nonnegative random variable, not merely a nonnegative supplied mean. */
+  function computeMarkovBound(mean,threshold){nonnegative(mean,'Mean');positive(threshold,'Threshold');if(mean===0)return boundResult(0);return boundResult(normal(mean/threshold,'Raw Markov bound'));}
+  /** Reorder divisions before falling back to logarithms, avoiding a squared-threshold overflow. */
+  function computeChebyshevBound(variance,threshold){
+    nonnegative(variance,'Variance');positive(threshold,'Threshold');if(variance===0)return boundResult(0);
+    let raw=(variance/threshold)/threshold;
+    if(!Number.isFinite(raw)||raw<minimumNormal)raw=Math.exp(Math.log(variance)-2*Math.log(threshold));
+    return boundResult(normal(raw,'Raw Chebyshev bound'));
+  }
+  function bernoulliMoments(probability){const p=probabilityParameter(probability),variance=p*(1-p);normal(variance,'Bernoulli variance',p===0||p===1);return Object.freeze({status:'Valid',mean:p,variance,standardDeviation:Math.sqrt(variance)});}
+  function bernoulliUpperTail(probability,threshold){probabilityParameter(probability);positive(threshold,'Threshold');return threshold<=1?probability:0;}
+  function bernoulliChebyshevTail(probability,threshold){
+    const p=probabilityParameter(probability);positive(threshold,'Threshold');
+    return (p>=threshold?1-p:0)+(1-p>=threshold?p:0);
+  }
+  function exponentialMoments(rate){positive(rate,'Rate');const mean=normal(1/rate,'Exponential mean'),variance=normal(mean*mean,'Exponential variance');return Object.freeze({status:'Valid',mean,variance,standardDeviation:mean});}
+  function exponentialTailRecord(rate,threshold,centered){
+    positive(rate,'Rate');positive(threshold,'Threshold');const q=rate*threshold;
+    if(!Number.isFinite(q))throw new NumericalError('The exponential tail log probability is not representable.');
+    if(q===0)throw new NumericalError('The scaled exponential threshold underflows.');
+    if(!centered)return probabilityRecord(-q);
+    if(q>=1)return probabilityRecord(-1-q);
+    // F(1/rate-a) + S(1/rate+a); expm1 retains a small lower-tail probability.
+    return probabilityRecord(Math.log(-Math.expm1(q-1)+Math.exp(-1-q)));
+  }
+  function exponentialUpperTail(rate,threshold){return exponentialTailRecord(rate,threshold,false).value;}
+  function exponentialChebyshevTail(rate,threshold){return exponentialTailRecord(rate,threshold,true).value;}
+  function validateInequalityParameters(parameters){
+    if(!parameters||typeof parameters!=='object')invalid('Explicit experiment parameters are required.');
+    const {distribution,threshold}=parameters;positive(threshold,'Threshold');
+    if(!['bernoulli','exponential','sharp'].includes(distribution))invalid('Select a supported distribution.');
+    const p={distribution,threshold};
+    if(distribution==='exponential')p.rate=positive(parameters.rate,'Rate');
+    else p.probability=probabilityParameter(parameters.probability);
+    if(distribution==='sharp'){p.amplitude=positive(parameters.amplitude,'Support distance');p.center=finite(parameters.center===undefined?0:parameters.center,'Center');}
+    return Object.freeze(p);
+  }
+  function analyticExperiment(parameters,chebyshev){
+    const p=validateInequalityParameters(parameters);let moments,actual,support=null,description;
+    if(p.distribution==='exponential'){
+      moments=exponentialMoments(p.rate);actual=exponentialTailRecord(p.rate,p.threshold,chebyshev);
+      description=`Exponential(rate=${p.rate}); scale=1/rate. `+(chebyshev?'For a < mean, actual probability is F(mean−a)+S(mean+a); otherwise only S(mean+a).':'Actual probability is exp(−rate × a).');
+    }else if(p.distribution==='bernoulli'){
+      moments=bernoulliMoments(p.probability);const value=chebyshev?bernoulliChebyshevTail(p.probability,p.threshold):bernoulliUpperTail(p.probability,p.threshold);
+      actual=probabilityRecord(value===0?-Infinity:Math.log(value));support=Object.freeze([{value:0,probability:1-p.probability},{value:1,probability:p.probability}].map(Object.freeze));description=`Bernoulli(p=${p.probability}), support {0,1}. Inclusive event boundaries are used.`;
+    }else{
+      const w=p.probability,L=p.amplitude,center=chebyshev?p.center:0;
+      if(chebyshev&&(!Number.isFinite(center-L)||!Number.isFinite(center+L)||Math.abs((center-(center-L))/L-1)>32*Number.EPSILON||Math.abs(((center+L)-center)/L-1)>32*Number.EPSILON))throw new NumericalError('The symmetric support is not distinguishable at this center.');
+      const mean=chebyshev?center:(w===0?0:normal(w*L,'Sharp mean'));
+      const variance=chebyshev?(w===0?0:exponential(Math.log(w)+2*Math.log(L),'Sharp variance')):(w===0||w===1?0:exponential(Math.log(w)+Math.log1p(-w)+2*Math.log(L),'Sharp variance'));
+      moments=Object.freeze({status:'Valid',mean,variance,standardDeviation:Math.sqrt(variance)});
+      support=Object.freeze((chebyshev?[{value:center-L,probability:w/2},{value:center,probability:1-w},{value:center+L,probability:w/2}]:[{value:0,probability:1-w},{value:L,probability:w}]).map(Object.freeze));
+      const value=p.threshold<=L?w:0;actual=probabilityRecord(value===0?-Infinity:Math.log(value));
+      description=chebyshev?'Symmetric law: masses p/2, 1−p, p/2 at μ−L, μ, μ+L. Their sum is 1; variance=pL². At a=L the raw bound is attained.':'Two-point law: masses 1−p and p at 0 and L. Their sum is 1; mean=pL. At a=L the raw bound is attained.';
+    }
+    const bound=chebyshev?computeChebyshevBound(moments.variance,p.threshold):computeMarkovBound(moments.mean,p.threshold);
+    const gap=bound.effectiveBound-actual.value;
+    // Relative precision matters for very small probabilities: no fixed absolute floor can certify a large relative violation.
+    const tolerance=inequalityTolerance*Math.max(actual.value,bound.effectiveBound);
+    if(gap < -tolerance)throw new NumericalError('The calculated probability exceeds the bound beyond floating-point tolerance.');
+    const rawEquality=Math.abs(bound.rawBound-actual.value)<=inequalityTolerance*Math.max(bound.rawBound,actual.value);
+    const effectiveEquality=Math.abs(gap)<=tolerance;
+    return Object.freeze({status:'Valid',verificationStatus:'Verified',parameters:p,moments,actualProbability:actual.value,probabilityDiagnostics:actual,support,description,...bound,
+      gap,rawEquality,effectiveEquality,tolerance,interpretation:(chebyshev?'Chebyshev requires finite variance and applies to signed variables. It follows by applying Markov to (X−μ)².':'Markov requires a nonnegative variable with finite expectation and uses only its mean.')+
+      ` The raw bound is ${chebyshev?'variance/a²':'mean/a'}; the effective bound min(1, raw bound) also uses P ≤ 1. `+
+      (bound.informative?'The bound improves on the universal bound 1. ':'The raw bound adds no information beyond P ≤ 1. ')+
+      (rawEquality?'The raw bound is attained within the stated floating-point tolerance. ':effectiveEquality?'Only the effective bound is attained; the raw inequality is strict. ':'The bound is conservative for these parameters. ')+
+      (actual.status==='Underflow'||actual.status==='Subnormal'?'The positive tail has limited numerical representation; consult its log probability and diagnostic. ':'')+
+      'Probabilities are evaluated analytically, not estimated by simulation. This numerical comparison illustrates the existing proof; it does not replace it.'});
+  }
+  function buildMarkovExperiment(parameters){return analyticExperiment(parameters,false);}
+  function buildChebyshevExperiment(parameters){return analyticExperiment(parameters,true);}
+  let lastMarkovResult=null,lastChebyshevResult=null;
+  function runMarkovExperiment(parameters){const result=buildMarkovExperiment(parameters);lastMarkovResult=result;return result;}
+  function runChebyshevExperiment(parameters){const result=buildChebyshevExperiment(parameters);lastChebyshevResult=result;return result;}
+  function resetMarkovExperiment(){return runMarkovExperiment(inequalityDefaults);}
+  function resetChebyshevExperiment(){return runChebyshevExperiment(inequalityDefaults);}
+
+  return Object.freeze({academicHomework:10,step:6,totalSteps:8,limits,defaults,NumericalError,
     validateGBMParameters,createSeededRandom,sampleStandardNormal,gbmExactStep,simulateGBMPath,
     simulateGBMEnsemble,gbmTheoreticalMoments,summarizeGBMEnsemble,runGBMSimulationAsync,cancelGBMSimulation,resetGBMSimulation,
     ouDefaults,ouLimits,validateOUParameters,ouExactStep,simulateOUPath,simulateOUEnsemble,ouTheoreticalMoments,summarizeOUEnsemble,
     runOUSimulationAsync,cancelOUSimulation,resetOUSimulation,
     comparisonLimits,comparisonDefaults,comparisonConfigurations,validateComparisonParameters,simulatePairedGBMOU,summarizeGBMOUComparison,buildGBMOUComparisonSeries,compareTheoreticalMoments,
     runGBMOUComparisonAsync,cancelGBMOUComparison,resetGBMOUComparison,get lastComparisonResult(){return lastComparisonResult;},
+    inequalityDefaults,inequalityTolerance,computeMarkovBound,computeChebyshevBound,bernoulliMoments,bernoulliUpperTail,bernoulliChebyshevTail,exponentialMoments,exponentialUpperTail,exponentialChebyshevTail,validateInequalityParameters,buildMarkovExperiment,buildChebyshevExperiment,runMarkovExperiment,runChebyshevExperiment,resetMarkovExperiment,resetChebyshevExperiment,
+    get lastMarkovResult(){return lastMarkovResult;},get lastChebyshevResult(){return lastChebyshevResult;},
     poissonLimitDefaults,poissonLimitLimits,validatePoissonLimitParameters,poissonPMF,binomialPMF,multinomialRareJointPMF,poissonLimitJointPMF,multinomialRareMoments,
     logPoissonPMF,logBinomialPMF,logMultinomialRareJointPMF,logPoissonLimitJointPMF,buildPoissonLimitComparison,summarizePoissonLimit,runPoissonLimitComparison,resetPoissonLimitComparison,
     get lastPoissonLimitResult(){return lastPoissonLimitResult;},get lastOUResult(){return lastOUResult;},get lastGBMResult(){return lastGBMResult;} });
@@ -862,4 +949,31 @@ function initializePoissonLimitUI(){
   byId('reset').addEventListener('click',()=>{controls(api.poissonLimitDefaults);run(api.poissonLimitDefaults);});
   for(const id of Object.values(fields))byId(id).addEventListener('input',()=>feedback('Pending','Edits are not applied. Displayed results retain the last complete parameters.'));
   controls(api.poissonLimitDefaults);
+}
+
+if(typeof document!=='undefined')for(const kind of ['Markov','Chebyshev'])if(document.getElementById(kind.toLowerCase()+'-bound-form'))initializeInequalityUI(kind);
+function initializeInequalityUI(kind){
+  const api=StochasticProcessesHW10,prefix=kind.toLowerCase()+'-bound-',byId=id=>document.getElementById(prefix+id);
+  const fields=['rate','probability','amplitude','center','threshold'],format=n=>Number(n.toPrecision(12)).toString();let chart=null;
+  function controls(p){byId('distribution').value=p.distribution;for(const key of fields)byId(key).value=p[key];selection();}
+  function selection(){const law=byId('distribution').value;for(const key of fields){const active=key==='threshold'||(key==='rate'?law==='exponential':key==='probability'?law!=='exponential':law==='sharp'&&(key!=='center'||kind==='Chebyshev'));byId(key).disabled=!active;byId(key).parentElement.hidden=!active;}}
+  function feedback(status,message){byId('operation-status').textContent=status;byId('feedback').textContent=message;}
+  function read(){const p={distribution:byId('distribution').value};for(const key of fields){if(byId(key).disabled)continue;const raw=byId(key).value.trim();if(!raw)throw Object.assign(new RangeError('Every active parameter needs an explicit numeric value.'),{status:'Invalid'});p[key]=Number(raw);if(p[key]===0&&/[1-9]/.test(raw.split(/[eE]/)[0]))throw new api.NumericalError('A nonzero input underflows the representable range.');}return p;}
+  function renderChart(r){byId('chart-warning').textContent='';try{
+    chart?.destroy();chart=null;if(typeof Chart!=='function')throw new Error('Chart.js is unavailable.');Chart.getChart?.(byId('chart'))?.destroy();
+    chart=new Chart(byId('chart'),{type:'bar',data:{labels:['Actual probability','Effective upper bound'],datasets:[{label:kind+' comparison',data:[r.actualProbability,r.effectiveBound],backgroundColor:['#2563a6','#b65e13']}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:1,title:{display:true,text:'Probability'}}}}});
+  }catch(error){try{chart?.destroy();if(typeof Chart==='function')Chart.getChart?.(byId('chart'))?.destroy();}catch(cleanupError){/* Analytic results remain available. */}chart=null;byId('chart-warning').textContent='Chart.js rendering is unavailable. All analytic probabilities, bounds and distribution details remain available.';}}
+  function render(r){const rows=[['Distribution',r.parameters.distribution],['Threshold a',format(r.parameters.threshold)],['Theoretical mean',format(r.moments.mean)],['Theoretical variance',format(r.moments.variance)],['Theoretical standard deviation',format(r.moments.standardDeviation)],['Actual probability',format(r.actualProbability)],['Raw '+kind+' bound',format(r.rawBound)],['Effective upper bound',format(r.effectiveBound)],['Effective bound − actual probability',format(r.gap)],['Verification status',r.verificationStatus],['Raw bound attained',r.rawEquality?'Yes (within tolerance)':'No'],['Tail representation',r.probabilityDiagnostics.status],['Log actual probability',r.probabilityDiagnostics.logProbability===-Infinity?'Not applicable (exact zero)':format(r.probabilityDiagnostics.logProbability)],['Comparison tolerance',format(r.tolerance)]];
+    const fragment=document.createDocumentFragment();for(const [label,value]of rows){const tr=document.createElement('tr'),th=document.createElement('th'),td=document.createElement('td');th.scope='row';th.textContent=label;td.textContent=value;tr.append(th,td);fragment.append(tr);}byId('results-body').replaceChildren(fragment);
+    byId('active').textContent=r.description;byId('interpretation').textContent=r.interpretation;
+    byId('support').textContent=r.support?'Support (value: probability): '+r.support.map(point=>format(point.value)+': '+format(point.probability)).join('; ')+'. Total probability = 1.':'Continuous exponential law: exact probabilities use F(x)=−expm1(−λx) and S(x)=exp(−λx) on x ≥ 0. The existing integral proof applies without numerical integration.';
+    renderChart(r);
+  }
+  function run(p){try{const result=api['run'+kind+'Experiment'](p);render(result);feedback('Valid','Complete analytic comparison. All displayed values use the active parameters.');}catch(error){feedback(error.status||'Unavailable',`${error.status||'Unavailable'}: ${error.message} Previous complete results were preserved.`);}}
+  byId('form').addEventListener('submit',event=>{event.preventDefault();try{run(read());}catch(error){feedback(error.status||'Invalid',`${error.status||'Invalid'}: ${error.message} Previous complete results were preserved.`);}});
+  byId('reset').addEventListener('click',()=>{controls(api.inequalityDefaults);run(api.inequalityDefaults);});
+  byId('equality').addEventListener('click',()=>{const p={...api.inequalityDefaults,distribution:'sharp',probability:0.25,amplitude:2,threshold:2,center:kind==='Chebyshev'?-1:0};controls(p);run(p);});
+  byId('distribution').addEventListener('change',selection);
+  byId('form').addEventListener('input',()=>feedback('Pending','Edits are not applied. The last complete comparison remains displayed.'));
+  controls(api.inequalityDefaults);feedback('Not run','Choose parameters and evaluate the analytic bound. No random sampling is used.');
 }

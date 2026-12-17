@@ -30,11 +30,11 @@ test('HW10 browser: English semantic page, shared design system and stochastic s
     links:[...document.querySelectorAll('nav a')].map(e=>e.hash.slice(1)),
     styles:[...document.querySelectorAll('link[rel=stylesheet]')].map(e=>e.getAttribute('href')),
     scripts:[...document.scripts].map(e=>e.getAttribute('src')),frozen:Object.isFrozen(StochasticProcessesHW10),
-    api:{academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps},premature:[...document.querySelectorAll('canvas,input,select,textarea,button,form')].filter(e=>!e.closest('section[aria-labelledby="gbm-simulation"],section[aria-labelledby="ou-simulation"],section[aria-labelledby="trajectory-comparison"],section[aria-labelledby="poisson-limit"]')).length})`);
+    api:{academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps},premature:[...document.querySelectorAll('canvas,input,select,textarea,button,form')].filter(e=>!e.closest('section[aria-labelledby="gbm-simulation"],section[aria-labelledby="ou-simulation"],section[aria-labelledby="trajectory-comparison"],section[aria-labelledby="poisson-limit"],section[aria-labelledby="markov-inequality"],section[aria-labelledby="chebyshev-inequality"]')).length})`);
   assert.equal(state.lang,'en');assert.equal(state.title,'HW 10 — Stochastic Processes, Poisson Limit & Probability Inequalities');
   assert.equal(state.identity,'Statistics for Cybersecurity');assert.match(state.header,/linear-gradient.*22, 59, 115/);
   assert.deepEqual(state.links,sections);assert.deepEqual(state.styles,['../css/style.css','style.css']);assert.deepEqual(state.scripts,['https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js','script.js']);
-  assert.equal(state.frozen,true);assert.deepEqual(state.api,{academicHomework:10,step:5,totalSteps:8});
+  assert.equal(state.frozen,true);assert.deepEqual(state.api,{academicHomework:10,step:6,totalSteps:8});
   assert.equal(state.premature,0);
 });
 
@@ -100,7 +100,7 @@ for(const width of [320,375,768,1024,1440]){
     assert.ok(table.left>=0&&table.right<=width+1);assert.ok(table.caption<=table.width+1);
     if(width<=375)assert.ok(table.scroll>0,'All comparison columns remain available through local scrolling');
     await screenshot('comparison-'+width);
-    assert.deepEqual(await browser.evaluate('({academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps})'),{academicHomework:10,step:5,totalSteps:8});
+    assert.deepEqual(await browser.evaluate('({academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps})'),{academicHomework:10,step:6,totalSteps:8});
     assert.equal(browser.exceptions.length,0);
   });
 }

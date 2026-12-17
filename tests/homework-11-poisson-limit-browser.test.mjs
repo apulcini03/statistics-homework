@@ -102,7 +102,7 @@ test('Poisson-limit chart construction failure cleans its partial instance and p
 });
 test('Poisson-limit preserves the full proof, distinguishes numerical illustration and keeps navigation intact',async()=>{
  assert.deepEqual(await browser.evaluate("Object.fromEntries(['multinomial-definition','rare-event-regime','joint-limit-proof','binomial-marginal'].map(id=>[id,document.getElementById(id).textContent]))"),proofs);
- assert.match(await text('interpretation'),/not from zero covariance alone/);assert.match(await text('interpretation'),/not its proof/);assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/Markov|Chebyshev/.test(k))"),false);
+ assert.match(await text('interpretation'),/not from zero covariance alone/);assert.match(await text('interpretation'),/not its proof/);assert.equal(await browser.evaluate("['buildMarkovExperiment','buildChebyshevExperiment'].some(k=>typeof StochasticProcessesHW10[k]!=='function')"),false);
  await browser.evaluate("document.querySelector('nav a[href=\"#poisson-limit\"]').click()");assert.equal(await browser.evaluate('location.hash'),'#poisson-limit');await browser.evaluate("document.querySelector('header a.homework-button').click()");await browser.waitFor("location.pathname==='/index.html'&&document.readyState==='complete'");await open();await apply(defaults);
 });
 for(const width of [320,375,768,1024,1440]){
