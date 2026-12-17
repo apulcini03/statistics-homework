@@ -537,14 +537,141 @@ const StochasticProcessesHW10 = (() => {
   function cancelGBMOUComparison(){comparisonRevision++;return lastComparisonResult;}
   function resetGBMOUComparison(options){return runGBMOUComparisonAsync(comparisonDefaults,options);}
 
-  return Object.freeze({academicHomework:10,step:4,totalSteps:8,limits,defaults,NumericalError,
+  const poissonLimitDefaults=Object.freeze({lambda1:2,lambda2:3,n:100,count1:1,count2:2});
+  const poissonLimitLimits=Object.freeze({minLambda:1e-6,maxLambda:100,maxTrials:1000000000,maxCount:1000,maxRecurrenceTerms:100000});
+  function pmfCount(count){return integer(count,0,Number.MAX_SAFE_INTEGER,'Count');}
+  function pmfTrials(n){return integer(n,0,poissonLimitLimits.maxTrials,'Number of trials');}
+  function logFactorialSmall(count){
+    if(count>poissonLimitLimits.maxRecurrenceTerms)throw new NumericalError('PMF recurrence exceeds 100000 terms.');
+    const sum=accumulator();for(let i=2;i<=count;i++)sum.add(Math.log(i));return sum.value;
+  }
+  /** Scalar Poisson supports the degenerate lambda=0 case; rare-category vectors require positive lambdas. */
+  function logPoissonPMF(lambda,count){
+    finite(lambda,'Poisson parameter');if(lambda<0)invalid('Poisson parameter must be nonnegative.');pmfCount(count);
+    if(lambda===0)return count===0?0:-Infinity;
+    return -lambda+(count===0?0:count*Math.log(lambda))-logFactorialSmall(count);
+  }
+  // Group n^k with p^k before summation; do not subtract huge log-factorials.
+  // Reflect successes/failures so only min(j,n-j) recurrence terms are needed.
+  function logBinomialPMF(n,probability,count){
+    pmfTrials(n);finite(probability,'Binomial probability');pmfCount(count);
+    if(probability<0||probability>1)invalid('Binomial probability must lie in [0,1].');
+    if(count>n)return -Infinity;if(n===0)return 0;
+    if(probability===0)return count===0?0:-Infinity;
+    if(probability===1)return count===n?0:-Infinity;
+    const reflect=count>n/2,k=reflect?n-count:count;
+    const logSuccess=reflect?Math.log1p(-probability):Math.log(probability),logFailure=reflect?Math.log(probability):Math.log1p(-probability);
+    const sum=accumulator();sum.add(k===0?0:k*(Math.log(n)+logSuccess)-logFactorialSmall(k));
+    for(let r=0;r<k;r++)sum.add(Math.log1p(-r/n));
+    sum.add((n-k)*logFailure);return sum.value;
+  }
+  function rareParameters(n,lambdas){
+    pmfTrials(n);if(!Array.isArray(lambdas)||lambdas.length!==2)invalid('Exactly two positive rare-category parameters are required.');
+    for(const lambda of lambdas){positive(lambda,'Rare-category lambda');if(lambda>n)invalid('Number of trials must be at least the sum of lambdas.');}
+    const total=accumulator();for(const lambda of lambdas)total.add(lambda);const sum=total.value;
+    if(sum>n)invalid('Number of trials must be at least lambda1 + lambda2.');
+    if(sum===Math.max(...lambdas))throw new NumericalError('The positive rare-category sum is not resolved reliably.');
+    const probabilities=lambdas.map(lambda=>lambda/n);if(probabilities.some(value=>value===0))throw new NumericalError('A positive category probability underflows.');
+    return {sum,probabilities};
+  }
+  function rareCounts(counts){if(!Array.isArray(counts)||counts.length!==2)invalid('Exactly two counts are required.');for(const count of counts)pmfCount(count);}
+  /** Joint finite-n mass via the centered falling-factor ratio, with explicit p0=0 handling. */
+  function logMultinomialRareJointPMF(n,lambdas,counts){
+    const {sum}=rareParameters(n,lambdas);rareCounts(counts);
+    if(counts.some(count=>count>n)||counts[0]+counts[1]>n)return -Infinity;
+    const totalCount=counts[0]+counts[1],residualCount=n-totalCount;
+    if(sum===n&&residualCount>0)return -Infinity;
+    if(totalCount>poissonLimitLimits.maxRecurrenceTerms)throw new NumericalError('Joint PMF recurrence exceeds 100000 terms.');
+    const logMass=accumulator();
+    for(let r=0;r<totalCount;r++)logMass.add(Math.log1p(-r/n));
+    for(let i=0;i<2;i++)logMass.add(counts[i]===0?0:counts[i]*Math.log(lambdas[i])-logFactorialSmall(counts[i]));
+    if(residualCount>0)logMass.add(residualCount*Math.log1p(-sum/n));
+    return logMass.value;
+  }
+  function logPoissonLimitJointPMF(lambdas,counts){
+    if(!Array.isArray(lambdas)||lambdas.length!==2)invalid('Exactly two positive lambdas are required.');rareCounts(counts);
+    for(const lambda of lambdas)positive(lambda,'Rare-category lambda');
+    const sum=accumulator();for(let i=0;i<2;i++)sum.add(logPoissonPMF(lambdas[i],counts[i]));return sum.value;
+  }
+  /** Finite logarithms preserve positive masses even when exp(logP) underflows.
+   * A positive log no greater than 64 eps is corrected to zero as bounded rounding at P=1. */
+  function probabilityRecord(logProbability){
+    if(logProbability===-Infinity)return Object.freeze({value:0,logProbability,status:'Impossible'});
+    if(!Number.isFinite(logProbability))throw new NumericalError('The log probability is not representable.');
+    if(logProbability>0){if(logProbability<=64*Number.EPSILON)logProbability=0;else throw new NumericalError('A computed probability exceeds one beyond roundoff tolerance.');}
+    const value=Math.exp(logProbability),status=value===0?'Underflow':value<minimumNormal?'Subnormal':'Represented';
+    return Object.freeze({value,logProbability,status});
+  }
+  const poissonPMF=(lambda,count)=>probabilityRecord(logPoissonPMF(lambda,count)).value;
+  const binomialPMF=(n,probability,count)=>probabilityRecord(logBinomialPMF(n,probability,count)).value;
+  const multinomialRareJointPMF=(n,lambdas,counts)=>probabilityRecord(logMultinomialRareJointPMF(n,lambdas,counts)).value;
+  const poissonLimitJointPMF=(lambdas,counts)=>probabilityRecord(logPoissonLimitJointPMF(lambdas,counts)).value;
+  function multinomialRareMoments(n,lambdas){
+    const {probabilities,sum}=rareParameters(n,lambdas),covariance=-(lambdas[0]/n)*lambdas[1];
+    if(covariance===0)throw new NumericalError('The nonzero finite-n covariance underflows.');
+    return Object.freeze({means:Object.freeze([...lambdas]),variances:Object.freeze(lambdas.map((lambda,i)=>lambda*(1-probabilities[i]))),
+      covariance,covarianceLimit:0,probabilities:Object.freeze(probabilities),residualProbability:1-sum/n});
+  }
+  function validatePoissonLimitParameters(parameters){
+    if(!parameters||typeof parameters!=='object')invalid('Poisson-limit parameters are required.');
+    const {lambda1,lambda2,n,count1,count2}=parameters;
+    for(const lambda of [lambda1,lambda2]){finite(lambda,'Lambda');if(lambda<poissonLimitLimits.minLambda||lambda>poissonLimitLimits.maxLambda)invalid('Each lambda must lie between 0.000001 and 100.');}
+    integer(n,1,poissonLimitLimits.maxTrials,'Number of trials');integer(count1,0,poissonLimitLimits.maxCount,'First count');integer(count2,0,poissonLimitLimits.maxCount,'Second count');
+    rareParameters(n,[lambda1,lambda2]);return Object.freeze({lambda1,lambda2,n,count1,count2});
+  }
+  function probabilityDifference(a,b){
+    const high=Math.max(a.logProbability,b.logProbability),low=Math.min(a.logProbability,b.logProbability);
+    const absoluteError=a.logProbability===b.logProbability?probabilityRecord(-Infinity):probabilityRecord(high+Math.log(-Math.expm1(low-high)));
+    // Zero error is a represented numerical equality, not an impossible event.
+    const error=absoluteError.status==='Impossible'?Object.freeze({...absoluteError,status:'Represented'}):absoluteError;
+    const reliable=a.status==='Represented'||a.status==='Impossible';
+    const relativeError=reliable&&b.status==='Represented'&&b.value>0?Math.exp(error.logProbability-b.logProbability):null;
+    const ratio=a.status==='Represented'&&a.value>0&&b.status==='Represented'&&b.value>0?Math.exp(a.logProbability-b.logProbability):null;
+    return {absoluteError:error,relativeError,ratio,
+      relativeErrorStatus:relativeError!==null?'Defined':b.status==='Impossible'?'Undefined':'Unavailable',
+      ratioStatus:ratio!==null?'Defined':b.status==='Impossible'?'Undefined':a.status==='Impossible'?'Not applicable':'Unavailable'};
+  }
+  function jointComparison(n,lambdas,counts){
+    const multinomial=probabilityRecord(logMultinomialRareJointPMF(n,lambdas,counts)),poissonLimit=probabilityRecord(logPoissonLimitJointPMF(lambdas,counts));
+    const marginalProduct=probabilityRecord(logBinomialPMF(n,lambdas[0]/n,counts[0])+logBinomialPMF(n,lambdas[1]/n,counts[1]));
+    return Object.freeze({n,counts:Object.freeze([...counts]),lambdas:Object.freeze([...lambdas]),multinomial,poissonLimit,marginalProduct,...probabilityDifference(multinomial,poissonLimit),
+      finiteFactorizationError:probabilityDifference(multinomial,marginalProduct).absoluteError});
+  }
+  function poissonLimitSummary(p){
+    const lambdas=[p.lambda1,p.lambda2];return Object.freeze({moments:multinomialRareMoments(p.n,lambdas),selected:jointComparison(p.n,lambdas,[p.count1,p.count2])});
+  }
+  const summarizePoissonLimit=parameters=>poissonLimitSummary(validatePoissonLimitParameters(parameters));
+  /** Deterministic analytical comparison: fixed lambdas/counts, no random sampling or renormalization. */
+  function buildPoissonLimitComparison(parameters){
+    const p=validatePoissonLimitParameters(parameters),lambdas=[p.lambda1,p.lambda2],counts=[p.count1,p.count2],summary=poissonLimitSummary(p);
+    const minimum=Math.ceil(Math.max(p.lambda1+p.lambda2,p.count1+p.count2,1)),base=[10,20,50,100,500,1000];
+    const compatible=base.filter(n=>n>=minimum),adapted=compatible.length!==base.length;
+    if(adapted)for(const factor of [1,2,5,10,50,100])if(minimum*factor<=poissonLimitLimits.maxTrials)compatible.push(minimum*factor);
+    if(p.n>=minimum)compatible.push(p.n);
+    const ns=[...new Set(compatible)].sort((a,b)=>a-b);
+    const convergenceRows=Object.freeze(ns.map(n=>Object.freeze({...jointComparison(n,lambdas,counts),p1:p.lambda1/n,p2:p.lambda2/n,covariance:-(p.lambda1/n)*p.lambda2})));
+    const fixedCounts=[[0,0],[1,0],[0,1],[1,1],[2,1],counts],seen=new Set(),jointRows=[];
+    for(const pair of fixedCounts){const key=pair.join(',');if(!seen.has(key)){seen.add(key);jointRows.push(jointComparison(p.n,lambdas,pair));}}
+    const maximumCount=Math.ceil(p.lambda1+10*Math.sqrt(p.lambda1)+10),marginal=[];
+    for(let count=0;count<=maximumCount;count++)marginal.push(Object.freeze({count,binomial:probabilityRecord(logBinomialPMF(p.n,p.lambda1/p.n,count)),poisson:probabilityRecord(logPoissonPMF(p.lambda1,count))}));
+    const records=[summary.selected.multinomial,summary.selected.poissonLimit,summary.selected.marginalProduct,summary.selected.absoluteError,summary.selected.finiteFactorizationError,...convergenceRows.flatMap(row=>[row.multinomial,row.poissonLimit,row.absoluteError]),...jointRows.flatMap(row=>[row.multinomial,row.poissonLimit,row.absoluteError]),...marginal.flatMap(row=>[row.binomial,row.poisson])];
+    return Object.freeze({status:'Valid',complete:true,parameters:p,summary,convergenceRows,jointRows:Object.freeze(jointRows),marginal:Object.freeze(marginal),maximumCount,
+      grid:Object.freeze({minimum,adapted,selectedIncluded:p.n>=minimum}),numerical:Object.freeze({underflowCount:records.filter(record=>record.status==='Underflow').length,subnormalCount:records.filter(record=>record.status==='Subnormal').length})});
+  }
+  let lastPoissonLimitResult=null;
+  function runPoissonLimitComparison(parameters){const result=buildPoissonLimitComparison(parameters);lastPoissonLimitResult=result;return result;}
+  function resetPoissonLimitComparison(){return runPoissonLimitComparison(poissonLimitDefaults);}
+
+  return Object.freeze({academicHomework:10,step:5,totalSteps:8,limits,defaults,NumericalError,
     validateGBMParameters,createSeededRandom,sampleStandardNormal,gbmExactStep,simulateGBMPath,
     simulateGBMEnsemble,gbmTheoreticalMoments,summarizeGBMEnsemble,runGBMSimulationAsync,cancelGBMSimulation,resetGBMSimulation,
     ouDefaults,ouLimits,validateOUParameters,ouExactStep,simulateOUPath,simulateOUEnsemble,ouTheoreticalMoments,summarizeOUEnsemble,
     runOUSimulationAsync,cancelOUSimulation,resetOUSimulation,
     comparisonLimits,comparisonDefaults,comparisonConfigurations,validateComparisonParameters,simulatePairedGBMOU,summarizeGBMOUComparison,buildGBMOUComparisonSeries,compareTheoreticalMoments,
     runGBMOUComparisonAsync,cancelGBMOUComparison,resetGBMOUComparison,get lastComparisonResult(){return lastComparisonResult;},
-    get lastOUResult(){return lastOUResult;},get lastGBMResult(){return lastGBMResult;} });
+    poissonLimitDefaults,poissonLimitLimits,validatePoissonLimitParameters,poissonPMF,binomialPMF,multinomialRareJointPMF,poissonLimitJointPMF,multinomialRareMoments,
+    logPoissonPMF,logBinomialPMF,logMultinomialRareJointPMF,logPoissonLimitJointPMF,buildPoissonLimitComparison,summarizePoissonLimit,runPoissonLimitComparison,resetPoissonLimitComparison,
+    get lastPoissonLimitResult(){return lastPoissonLimitResult;},get lastOUResult(){return lastOUResult;},get lastGBMResult(){return lastGBMResult;} });
 })();
 
 if(typeof document!=='undefined'){
@@ -683,4 +810,56 @@ function initializeComparisonUI(){
   byId('load').addEventListener('click',()=>{const p=api.comparisonConfigurations[byId('configuration').value];if(!p){feedback('Invalid','Select a valid configuration. Previous results were preserved.');return;}cancel();controls(p);void run(p);});
   for(const id of Object.values(fields))byId(id).addEventListener('input',()=>{if(running)cancel();else feedback('Pending','Parameter edits are not applied. Displayed results retain the last complete parameters.');});
   controls(api.comparisonDefaults);
+}
+
+if(typeof document!=='undefined'&&document.getElementById('limit-form'))initializePoissonLimitUI();
+function initializePoissonLimitUI(){
+  const api=StochasticProcessesHW10,byId=id=>document.getElementById('limit-'+id),fields={lambda1:'lambda1',lambda2:'lambda2',n:'trials',count1:'count1',count2:'count2'};
+  const format=value=>value===null?'Undefined':Number(value.toPrecision(12)).toString();
+  const mass=record=>format(record.value)+(record.status==='Impossible'?' (impossible)':record.status==='Underflow'?' (underflow)':record.status==='Subnormal'?' (limited precision)':'');
+  const logMass=record=>record.logProbability===-Infinity?'Not applicable (exact zero)':format(record.logProbability);
+  let chart=null;
+  function controls(p){for(const [key,id]of Object.entries(fields))byId(id).value=p[key];}
+  function read(){const p={};for(const [key,id]of Object.entries(fields)){
+    const raw=byId(id).value.trim();if(!raw)throw Object.assign(new RangeError('Every Poisson-limit parameter needs an explicit numeric value.'),{status:'Invalid'});
+    p[key]=Number(raw);if(p[key]===0&&/[1-9]/.test(raw.split(/[eE]/)[0]))throw new api.NumericalError('A nonzero input underflows the representable range.');
+  }return api.validatePoissonLimitParameters(p);}
+  function table(id,rows){const fragment=document.createDocumentFragment();for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td);}fragment.append(tr);}return[byId(id),fragment];}
+  function feedback(status,message){byId('operation-status').textContent=status;byId('feedback').textContent=message;}
+  function renderChart(result){byId('chart-warning').textContent='';
+    try{
+      chart?.destroy();chart=null;if(typeof Chart!=='function')throw new Error('Chart.js is unavailable.');Chart.getChart?.('limit-chart')?.destroy();
+      chart=new Chart(byId('chart'),{type:'bar',data:{labels:result.marginal.map(row=>String(row.count)),datasets:[
+        {label:`Binomial(${result.parameters.n}, λ₁/n)`,data:result.marginal.map(row=>row.binomial.value),backgroundColor:'#2563a6'},
+        {label:`Poisson(λ₁=${result.parameters.lambda1})`,data:result.marginal.map(row=>row.poisson.value),backgroundColor:'#b65e13'}]},
+        options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'top'},title:{display:true,text:'Binomial and Poisson PMFs'}},
+          scales:{x:{type:'category',title:{display:true,text:'Event count'}},y:{type:'linear',min:0,title:{display:true,text:'Probability'}}}}});
+    }catch(error){try{chart?.destroy();if(typeof Chart==='function')Chart.getChart?.('limit-chart')?.destroy();}catch(cleanupError){/* Mathematical results remain available. */}chart=null;byId('chart-warning').textContent='The marginal chart is unavailable. Probabilities, moments, covariance and all tables remain available.';}
+  }
+  function render(result){const p=result.parameters,s=result.summary.selected,m=result.summary.moments;
+    const selected=[['Multinomial joint probability',mass(s.multinomial)],['Product of finite-n binomial marginals',mass(s.marginalProduct)],['Independent Poisson limit probability',mass(s.poissonLimit)],
+      ['Absolute error from Poisson limit',mass(s.absoluteError)],['Relative error from Poisson limit',s.relativeError===null?s.relativeErrorStatus:format(s.relativeError)],['Finite joint / Poisson limit',s.ratio===null?s.ratioStatus:format(s.ratio)],
+      ['Absolute finite-n factorization gap',mass(s.finiteFactorizationError)],['Log multinomial joint probability',logMass(s.multinomial)],['Log Poisson limit probability',logMass(s.poissonLimit)]];
+    const moments=[['Mean N₁',format(m.means[0]),format(p.lambda1)],['Mean N₂',format(m.means[1]),format(p.lambda2)],['Variance N₁',format(m.variances[0]),format(p.lambda1)],['Variance N₂',format(m.variances[1]),format(p.lambda2)],['Covariance N₁,N₂',format(m.covariance),format(m.covarianceLimit)]];
+    const convergence=result.convergenceRows.map(row=>[row.n,format(row.p1),format(row.p2),mass(row.multinomial),mass(row.poissonLimit),mass(row.absoluteError),row.relativeError===null?row.relativeErrorStatus:format(row.relativeError),format(row.covariance)]);
+    const joint=result.jointRows.map(row=>[`(${row.counts.join(', ')})`,mass(row.multinomial),mass(row.poissonLimit),mass(row.absoluteError)]);
+    const marginal=result.marginal.map(row=>[row.count,mass(row.binomial),mass(row.poisson)]);
+    const fragments=[table('selected-body',selected),table('moments-body',moments),table('convergence-body',convergence),table('joint-body',joint),table('marginal-body',marginal)];
+    byId('model-status').textContent=result.status;
+    byId('active').textContent=`Active analytical comparison: λ₁=${format(p.lambda1)}, λ₂=${format(p.lambda2)}, n=${p.n}, selected counts (${p.count1}, ${p.count2}); p₁=${format(m.probabilities[0])}, p₂=${format(m.probabilities[1])}, p₀=${format(m.residualProbability)}.`;
+    byId('grid-note').textContent=`Keeping all λᵢ fixed, the increasing-n table uses only n ≥ ${result.grid.minimum}, satisfying n ≥ λ₁+λ₂ and n ≥ j₁+j₂. ${result.grid.adapted?'Incompatible base values were removed and integer multiples of this minimum were added.':'All base values 10, 20, 50, 100, 500, 1000 are compatible.'} ${result.grid.selectedIncluded?'The selected n is included.':'The selected n is omitted from this grid because its selected total count is impossible; its zero probability is still shown above.'}`;
+    byId('tail-note').textContent=`Showing counts 0–${result.maximumCount}, using ceil(λ₁ + 10√λ₁ + 10). Poisson has unbounded support, so its remaining tail is not displayed. Binomial support is 0–${p.n}; ${p.n<=result.maximumCount?'its full support is included, followed by exact zeros.':'its remaining upper tail is also omitted.'} Displayed probabilities are never renormalized. The complete displayed PMF values are available in the table below.`;
+    byId('numerical-note').textContent=`Displayed probability/error records: ${result.numerical.underflowCount} underflow and ${result.numerical.subnormalCount} subnormal records. A zero labelled underflow represents a positive probability below floating-point resolution; its finite log probability is retained in the API. Subnormal values have limited relative precision. Relative errors and ratios are Unavailable when the necessary probabilities are not reliably represented; a ratio requiring positive masses is Not applicable for an impossible numerator event. An impossible event has an exact zero, distinct from underflow.`;
+    byId('interpretation').textContent=`The multinomial models mutually exclusive categories in n=${p.n} trials. Rare probabilities scale as λᵢ/n while λ₁=${format(p.lambda1)} and λ₂=${format(p.lambda2)} stay fixed across the convergence table. Each rare marginal approaches Poisson; the joint law approaches independent Poisson variables. At finite n the rare counts remain dependent, with covariance ${format(m.covariance)}, tending to zero. Independence of the limit follows from joint PMF factorization in the proof, not from zero covariance alone. For fixed counts the discrepancies converge to zero, although a finite sequence of errors need not decrease monotonically. A selected event may have zero probability or an equal product by coincidence without establishing independence. These deterministic numerical comparisons illustrate the theorem; the charts are not its proof.`;
+    for(const [body,fragment]of fragments)body.replaceChildren(fragment);renderChart(result);
+  }
+  function run(p){byId('run').disabled=true;byId('form').setAttribute('aria-busy','true');
+    try{const result=api.runPoissonLimitComparison(p);render(result);feedback('Valid','Limit comparison completed. All displayed probabilities use the same fixed lambdas and selected parameters.');}
+    catch(error){feedback(error.status||'Unavailable',`${error.status||'Unavailable'}: ${error.message} Previous complete results were preserved.`);}
+    finally{byId('run').disabled=false;byId('form').setAttribute('aria-busy','false');}
+  }
+  byId('form').addEventListener('submit',event=>{event.preventDefault();try{run(read());}catch(error){feedback(error.status||'Invalid',`${error.status||'Invalid'}: ${error.message} Previous complete results were preserved.`);}});
+  byId('reset').addEventListener('click',()=>{controls(api.poissonLimitDefaults);run(api.poissonLimitDefaults);});
+  for(const id of Object.values(fields))byId(id).addEventListener('input',()=>feedback('Pending','Edits are not applied. Displayed results retain the last complete parameters.'));
+  controls(api.poissonLimitDefaults);
 }

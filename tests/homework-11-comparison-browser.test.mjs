@@ -106,7 +106,7 @@ test('Comparison chart failures clean only owned partial charts and leave all nu
  await browser.evaluate('(()=>{window.Chart=window.ComparisonChart;})()');await browser.click('comparison-reset');await ready();assert.equal(await browser.evaluate('Object.keys(Chart.instances).length'),4);
 });
 test('Comparison preserves theory/future experiments and supports internal and real Back navigation',async()=>{
- assert.deepEqual(await staticTheory(),theory);assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/Multinomial|Markov|Chebyshev/.test(k))"),false);
+ assert.deepEqual(await staticTheory(),theory);assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/Markov|Chebyshev/.test(k))"),false);
  assert.match(await text('interpretation'),/not independent in general/);assert.match(await text('interpretation'),/not interchangeable/);
  await browser.evaluate("document.querySelector('nav a[href=\"#trajectory-comparison\"]').click()");assert.equal(await browser.evaluate('location.hash'),'#trajectory-comparison');
  await browser.evaluate("document.querySelector('header a.homework-button').click()");await browser.waitFor("location.pathname==='/index.html'&&document.readyState==='complete'");await open();await apply({...defaults,steps:32,pathCount:8,ou:{...defaults.ou,initialValue:-5,equilibrium:-2}});

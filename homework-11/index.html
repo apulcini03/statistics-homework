@@ -13,13 +13,13 @@
   <header>
     <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
-    <p>Step 4 of 8 — Comparison of Stochastic Processes</p>
+    <p>Step 5 of 8 — Multinomial-to-Poisson Limit</p>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
     <section class="card" aria-labelledby="assignment">
       <h2 id="assignment">Assignment</h2>
-      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations and their paired trajectory comparison are available below. Further experiments and final empirical conclusions will be developed in later steps.</p>
+      <p>This homework studies continuous-time stochastic models, the law of rare events and distribution-free probability bounds. The mathematical background and proofs are complete. The GBM and OU simulations, their paired comparison and the multinomial-to-Poisson numerical experiment are available below. Probability-inequality experiments and final empirical conclusions will be developed in later steps.</p>
       <h3>Exercise 1</h3>
       <blockquote>Modify the previous simulation to generate (1) Geometric Brownian Motion and (2) Mean-Reverting (Ornstein–Uhlenbeck) processes, and compare their trajectories.</blockquote>
       <h3>Exercise 2</h3>
@@ -331,9 +331,40 @@
           <p class="formula" id="binomial-poisson-limit">P(N₁=j) = [n!/(j!(n−j)!)](λ₁/n)^j(1−λ₁/n)^(n−j) → exp(−λ₁)λ₁^j/j!</p>
           <p>Here j is any fixed nonnegative integer. Writing λ=λ₁ recovers Poisson(λ). This scalar marginal result is consistent with, but does not replace, the multivariate proof above.</p>
         </div>
-        <div id="poisson-experiment-plan" data-implementation="pending">
-          <h4>Future Numerical Experiment</h4>
-          <p><strong>Not yet implemented.</strong> Later work will compare finite-n multinomial joint probabilities, binomial marginal probabilities and theoretical Poisson probabilities while increasing n and keeping all λᵢ fixed. Both a single rare category and multiple rare categories will be examined. No numerical probabilities, sampled counts or convergence graphs are computed here.</p>
+        <div id="poisson-experiment-plan">
+          <h4>Deterministic Probability Experiment</h4>
+          <p>Compare two rare categories with p₁=λ₁/n, p₂=λ₂/n and p₀=1−(λ₁+λ₂)/n while increasing n and keeping all λᵢ fixed. The remaining category collects other outcomes. This evaluates analytical PMFs; no random counts are sampled. The general k-category proof above remains the mathematical justification.</p>
+          <form id="limit-form" novalidate aria-describedby="limit-limits">
+            <div><label for="limit-lambda1">Lambda λ₁</label><input id="limit-lambda1" type="number" min="0.000001" max="100" step="any" value="2" required></div>
+            <div><label for="limit-lambda2">Lambda λ₂</label><input id="limit-lambda2" type="number" min="0.000001" max="100" step="any" value="3" required></div>
+            <div><label for="limit-trials">Number of trials n</label><input id="limit-trials" type="number" min="1" max="1000000000" step="1" value="100" required></div>
+            <div><label for="limit-count1">First category count j₁</label><input id="limit-count1" type="number" min="0" max="1000" step="1" value="1" required></div>
+            <div><label for="limit-count2">Second category count j₂</label><input id="limit-count2" type="number" min="0" max="1000" step="1" value="2" required></div>
+            <div class="limit-actions"><button id="limit-run" type="submit">Run Limit Comparison</button><button id="limit-reset" type="button">Reset</button></div>
+            <p id="limit-limits">Each lambda must lie in [0.000001,100]; zero lambdas are not admitted by this experiment. n is an integer from 1 to 1000000000 with n ≥ λ₁+λ₂. Each selected count is an integer from 0 to 1000. Counts outside the finite support are allowed and have probability zero. The public PMF recurrences support at most 100000 terms; the interface stays well below this bound. Large n does not cause a loop over all trials.</p>
+          </form>
+          <p id="limit-feedback" role="status" aria-live="polite">Run Limit Comparison to calculate probabilities.</p>
+          <p>Operation status: <strong id="limit-operation-status">Not run</strong>. Last complete result: <strong id="limit-model-status">Not run</strong>.</p>
+          <p id="limit-active">No complete limit comparison is available yet.</p>
+          <h4>Selected Fixed Counts — Joint Comparison</h4>
+          <p>The finite-n joint mass generally differs from the product of its binomial marginals. The limit uses the product of Poisson PMFs with the same fixed lambdas. A numerical equality at a single event does not imply independence.</p>
+          <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Selected joint probability comparison"><table class="crypto-comparison-table limit-values"><caption>Computed probabilities, errors and log probabilities</caption><thead><tr><th scope="col">Quantity</th><th scope="col">Value</th></tr></thead><tbody id="limit-selected-body"></tbody></table></div>
+          <h4>Increasing n with Fixed Lambdas and Counts</h4>
+          <p id="limit-grid-note">The base grid is 10,20,50,100,500,1000; incompatible values will be removed and the grid adapted explicitly.</p>
+          <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Increasing trials with fixed rare parameters"><table class="gbm-table limit-convergence"><caption>Finite-n joint convergence to independent Poisson counts</caption><thead><tr><th scope="col">n</th><th scope="col">p₁</th><th scope="col">p₂</th><th scope="col">Multinomial joint</th><th scope="col">Poisson limit</th><th scope="col">Absolute error</th><th scope="col">Relative error</th><th scope="col">Covariance</th></tr></thead><tbody id="limit-convergence-body"></tbody></table></div>
+          <h4>Marginal Binomial-to-Poisson PMFs</h4>
+          <p id="limit-tail-note">A count range based on λ₁ and its Poisson standard deviation will be used. No displayed probabilities are renormalized.</p>
+          <p id="limit-chart-warning" role="status"></p>
+          <div class="gbm-chart"><canvas id="limit-chart" role="img" aria-label="Discrete binomial and Poisson marginal probability mass functions" aria-describedby="limit-tail-note">The chart requires Chart.js. The same probabilities are available in the marginal PMF table.</canvas></div>
+          <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Marginal probability mass function values"><table class="gbm-table"><caption>Displayed discrete PMFs in original probability units</caption><thead><tr><th scope="col">Event count</th><th scope="col">Binomial PMF</th><th scope="col">Poisson PMF</th></tr></thead><tbody id="limit-marginal-body"></tbody></table></div>
+          <h4>Joint Probabilities at Fixed Count Pairs</h4>
+          <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Joint rare-category probabilities"><table class="gbm-table limit-joint"><caption>Fixed pairs, plus the selected pair when different</caption><thead><tr><th scope="col">Counts (j₁,j₂)</th><th scope="col">Multinomial joint</th><th scope="col">Poisson limit</th><th scope="col">Absolute error</th></tr></thead><tbody id="limit-joint-body"></tbody></table></div>
+          <h4>Moments and Dependence</h4>
+          <p>For i=1,2: E[Nᵢ]=λᵢ, Var(Nᵢ)=λᵢ(1−λᵢ/n). Cov(N₁,N₂)=−λ₁λ₂/n approaches zero. The limiting independent Poisson variables have variances λᵢ and covariance zero. Independence follows from the joint-distribution limit proved above; covariance alone is insufficient.</p>
+          <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Rare-category moments and covariance"><table class="crypto-comparison-table limit-values"><caption>Finite-n and limiting moments</caption><thead><tr><th scope="col">Moment</th><th scope="col">Finite n</th><th scope="col">Poisson limit</th></tr></thead><tbody id="limit-moments-body"></tbody></table></div>
+          <p id="limit-interpretation">The probability comparisons will illustrate the existing theoretical proof.</p>
+          <p>Numerical policy: PMFs are evaluated with compensated log sums and falling-factor recurrences, using log1p for small rare probabilities. The cases p=0, p=1, p₀=0 and zero residual counts are handled explicitly. A positive computed log probability is corrected to zero only within a declared 64-epsilon roundoff bound; larger violations are Unavailable. No large factorials are formed. Zero probabilities from underflow are labelled separately from impossible events, and finite log probabilities are retained. The public scalar Poisson API also supports λ=0, while the two-category experiment requires both lambdas strictly positive.</p>
+          <p id="limit-numerical-note">Underflow and limited-precision diagnostics will appear after calculation.</p>
         </div>
       </section>
     </section>

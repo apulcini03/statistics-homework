@@ -116,7 +116,7 @@ test('OU chart failure destroys only its partial instance and leaves the GBM cha
  await browser.evaluate('(()=>{window.Chart=window.OUOriginalChart;})()');await browser.click('ou-reset');await ready();assert.equal((await snapshot()).chart.count,2);
 });
 test('OU leaves all theory and future experiments unchanged; internal and Back navigation work',async()=>{
- assert.deepEqual(await staticTheory(),theory);assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/Multinomial|Markov|Chebyshev/.test(k))"),false);
+ assert.deepEqual(await staticTheory(),theory);assert.equal(await browser.evaluate("Object.keys(StochasticProcessesHW10).some(k=>/Markov|Chebyshev/.test(k))"),false);
  await browser.evaluate("document.querySelector('nav a[href=\"#ou-simulation\"]').click()");assert.equal(await browser.evaluate('location.hash'),'#ou-simulation');
  await browser.evaluate("document.querySelector('header a.homework-button').click()");await browser.waitFor("location.pathname==='/index.html'&&document.readyState==='complete'");await open();
 });

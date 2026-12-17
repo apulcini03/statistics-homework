@@ -27,3 +27,15 @@
 .comparison-statistics td:not(:first-child) { text-align: right; }
 .comparison-wide { min-width: 680px; }
 @media (min-width: 1024px) { .comparison-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Lightweight deterministic PMF experiment; shared tokens and local table scrolling. */
+#limit-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-4); }
+#limit-form > div { min-width: 0; }
+#limit-form label { display: block; }
+#limit-form input { width: 100%; max-width: none; margin-block: var(--space-2); }
+#limit-form .limit-actions, #limit-limits { grid-column: 1 / -1; }
+.limit-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.limit-values { min-width: 560px; }
+.limit-values td:not(:first-child) { text-align: right; }
+.limit-convergence { min-width: 1150px; }
+.limit-joint { min-width: 720px; }
