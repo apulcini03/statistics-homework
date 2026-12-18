@@ -123,7 +123,7 @@ test('UI: homepage card grid, completion badges, accessible contrast and reduced
       primary:s.getPropertyValue('--color-primary').trim(), secondary:s.getPropertyValue('--color-text-secondary').trim(),
       badges:[...document.querySelectorAll('.status')].map(e=>e.textContent), transition:getComputedStyle(link).transitionDuration };
   })()`);
-  assert.equal(colors.columns, 2); assert.deepEqual(colors.badges, Array(10).fill('Completed'));
+  assert.equal(colors.columns, 2); assert.deepEqual(colors.badges, Array(11).fill('Completed'));
   const luminance = hex => {
     const c = hex.match(/\w\w/g).map(v => parseInt(v,16)/255).map(v => v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
     return c[0]*0.2126+c[1]*0.7152+c[2]*0.0722;

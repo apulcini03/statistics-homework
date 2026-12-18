@@ -230,6 +230,33 @@ Comparative runs support cancellation and atomic results, remain independent of 
 
 [Open Homework 9](homework-10/)
 
+## Homework 10 — Stochastic Processes, Poisson Limit and Probability Inequalities
+
+Compare exact-grid stochastic processes, explore the multinomial-to-Poisson limit, and apply distribution-free probability inequalities through reproducible experiments and mathematical proofs.
+
+### Exercise 1 — Stochastic Processes
+
+- Seeded Geometric Brownian Motion and Ornstein–Uhlenbeck trajectories using exact transitions
+- Theoretical moments, empirical ensemble statistics, mean reversion, half-life and OU stationarity
+- Paired comparisons using common random numbers, distinct from a shared continuous Brownian driver
+- Trajectory charts, observation tables, cancellation, reset and independent experiment states
+
+### Exercise 2 — Multinomial-to-Poisson Limit
+
+- Joint rare-category limit proof with fixed rate parameters and binomial marginal limit
+- Finite-n and limiting PMFs, marginal chart, joint probability tables and convergence comparisons
+- Multinomial moments, covariance and independence justified by the joint limiting distribution
+
+### Exercise 3 — Markov and Chebyshev Inequalities
+
+- Indicator proofs, moment assumptions, zero variance and continuous-density extensions
+- Analytic Bernoulli and exponential probabilities, raw and effective upper bounds
+- Discrete equality examples, threshold comparisons and scientific conclusions with methodological limitations
+
+All experiments retain numerical results without Chart.js and preserve complete valid results after errors or cancellation.
+
+[Open Homework 10](https://apulcini03.github.io/statistics-homework/homework-11/)
+
 ## Project Structure
 
 ```text
@@ -244,6 +271,7 @@ statistics-homework/
 ├── homework-08/    # HW 7 — Modes of Convergence & Bayesian Inference
 ├── homework-09/    # HW 8 — Correlation & Linear Regression
 ├── homework-10/    # HW 9 — Poisson Processes & Quadratic Regression
+├── homework-11/    # HW 10 — Stochastic Processes, Poisson Limit and Probability Inequalities
 ├── css/            # Shared styles
 ├── js/             # Homepage scripts
 ├── index.html      # Homepage

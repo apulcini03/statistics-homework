@@ -8,7 +8,7 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 // Captured before the UI changes: protect scientific text, controls and executable code.
 const baseline = {
   "index.html": {
-    "content": "f92c3340f179d57bdfbee14fd07caf5f668d9a602d3bf236ff5203276dd9ec7c",
+    "content": "ee80bf00f3740b61a7269031d012f7a2984833b26c89c40684e7c227b665e31e",
     "controls": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   },
   "homework-01/index.html": {

@@ -34,7 +34,7 @@ test('HW10 browser: English semantic page, shared design system and stochastic s
   assert.equal(state.lang,'en');assert.equal(state.title,'HW 10 — Stochastic Processes, Poisson Limit & Probability Inequalities');
   assert.equal(state.identity,'Statistics for Cybersecurity');assert.match(state.header,/linear-gradient.*22, 59, 115/);
   assert.deepEqual(state.links,sections);assert.deepEqual(state.styles,['../css/style.css','style.css']);assert.deepEqual(state.scripts,['https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js','script.js']);
-  assert.equal(state.frozen,true);assert.deepEqual(state.api,{academicHomework:10,step:7,totalSteps:8});
+  assert.equal(state.frozen,true);assert.deepEqual(state.api,{academicHomework:10,step:8,totalSteps:8});
   assert.equal(state.premature,0);
 });
 
@@ -61,7 +61,7 @@ test('HW10 browser: every internal anchor and actual Back navigation work',async
   }
   await pointerClick('header a.homework-button');await browser.waitFor("location.pathname==='/index.html'&&document.readyState==='complete'");
   assert.equal(await browser.evaluate("document.querySelectorAll('a[href=\"homework-10/\"]').length"),1);
-  assert.equal(await browser.evaluate("document.querySelectorAll('a[href=\"homework-11/\"]').length"),0,'Homepage integration belongs to Step 8');
+  assert.equal(await browser.evaluate("document.querySelectorAll('a[href=\"homework-11/\"]').length"),1,'Completed HW10 is linked from the homepage in Step 8');
   await openPage();
 });
 
@@ -100,7 +100,7 @@ for(const width of [320,375,768,1024,1440]){
     assert.ok(table.left>=0&&table.right<=width+1);assert.ok(table.caption<=table.width+1);
     if(width<=375)assert.ok(table.scroll>0,'All comparison columns remain available through local scrolling');
     await screenshot('comparison-'+width);
-    assert.deepEqual(await browser.evaluate('({academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps})'),{academicHomework:10,step:7,totalSteps:8});
+    assert.deepEqual(await browser.evaluate('({academicHomework:StochasticProcessesHW10.academicHomework,step:StochasticProcessesHW10.step,totalSteps:StochasticProcessesHW10.totalSteps})'),{academicHomework:10,step:8,totalSteps:8});
     assert.equal(browser.exceptions.length,0);
   });
 }

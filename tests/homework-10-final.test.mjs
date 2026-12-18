@@ -15,7 +15,7 @@ test('HW9 final homepage: unique Completed card uses existing styling and maps a
   const card=home.match(/<div class="card">\s*<h3>Homework 9[^]*?<\/h3>([^]*?)<\/div>/)?.[0];assert.ok(card);
   assert.match(card,/<h3>Homework 9 — Poisson Processes &amp; Quadratic Regression<\/h3>/);assert.match(card,/<span class="status">Completed<\/span>/);
   assert.match(card,/href="homework-10\/" class="homework-button"/);assert.equal((home.match(/href="homework-10\/"/g)||[]).length,1);
-  assert.deepEqual([...home.matchAll(/href="(homework-\d+\/)"/g)].map(m=>m[1]),Array.from({length:10},(_,i)=>`homework-${String(i+1).padStart(2,'0')}/`));
+  assert.deepEqual([...home.matchAll(/href="(homework-\d+\/)"/g)].map(m=>m[1]),Array.from({length:11},(_,i)=>`homework-${String(i+1).padStart(2,'0')}/`));
   assert.match(html,/Step 8 of 8 — Completed/);
 });
 test('HW9 final README: both exercises, numerical method, identities, limitations and local route',()=>{

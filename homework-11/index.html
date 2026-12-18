@@ -13,7 +13,7 @@
   <header>
     <p class="site-identity">Statistics for Cybersecurity</p>
     <h1>HW 10 — Stochastic Processes, Poisson Limit &amp; Probability Inequalities</h1>
-    <p>Step 7 of 8 — Scientific Experiments &amp; Conclusions</p>
+    <p>Step 8 of 8 — Completed</p>
     <a class="homework-button" href="../index.html">← Back to homepage</a>
   </header>
   <main>
@@ -232,9 +232,10 @@
           </table>
         </div>
         <p>GBM does not generally return to an equilibrium level; OU tends to fluctuate around m when noise is nonzero. Their physical scales can differ. A single trajectory cannot establish ensemble means, variances or limiting laws.</p>
-        <p>Future comparisons must specify parameters, initial states, a common time grid and whether noise is coupled across models. Sharing a grid alone neither equates their scales nor specifies a coupling of their Gaussian innovations.</p>
+        <p>Comparisons specify parameters, initial states, a common time grid and whether noise is coupled across models. Sharing a grid alone neither equates their scales nor specifies a coupling of their Gaussian innovations.</p>
         <h4>Paired Exact-Transition Experiment</h4>
         <p>Common random numbers give both models in each pair the same standard-normal grid innovations. This specifies a reproducible coupling of their exact grid transitions: it preserves each marginal distribution, gives different dynamics and does not imply independence between the two models. Each pair uses a distinct noncryptographic PRNG stream; pseudorandom streams approximate independence between pairs.</p>
+        <p id="comparison-noise-coupling">This common-random-numbers coupling does not simulate both exact models driven by the same continuous Brownian path. With a common Wiener driver, GBM uses the Brownian increment over an interval, whereas OU uses an exponentially weighted stochastic integral over that interval. These Gaussian quantities are correlated but not perfectly correlated when θΔt &gt; 0. Sharing one standardized Z instead is a deliberate coupling of the grid transitions, preserving each model's exact marginal grid law.</p>
         <p>Separate Y axes retain the original units. GBM noise is proportional to S_t, while OU noise is additive; σ_GBM and σ_OU are not interchangeable. No normalization is applied. Run Comparison to generate actual results; this experiment does not run automatically on page load.</p>
         <form id="comparison-form" novalidate aria-describedby="comparison-limits">
           <div class="comparison-fieldsets">
@@ -350,10 +351,10 @@
           <p>The finite-n joint mass generally differs from the product of its binomial marginals. The limit uses the product of Poisson PMFs with the same fixed lambdas. A numerical equality at a single event does not imply independence.</p>
           <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Selected joint probability comparison"><table class="crypto-comparison-table limit-values"><caption>Computed probabilities, errors and log probabilities</caption><thead><tr><th scope="col">Quantity</th><th scope="col">Value</th></tr></thead><tbody id="limit-selected-body"></tbody></table></div>
           <h4>Increasing n with Fixed Lambdas and Counts</h4>
-          <p id="limit-grid-note">The base grid is 10,20,50,100,500,1000; incompatible values will be removed and the grid adapted explicitly.</p>
+          <p id="limit-grid-note">The base grid is 10,20,50,100,500,1000; incompatible values are removed and the grid is adapted explicitly when the comparison runs.</p>
           <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Increasing trials with fixed rare parameters"><table class="gbm-table limit-convergence"><caption>Finite-n joint convergence to independent Poisson counts</caption><thead><tr><th scope="col">n</th><th scope="col">p₁</th><th scope="col">p₂</th><th scope="col">Multinomial joint</th><th scope="col">Poisson limit</th><th scope="col">Absolute error</th><th scope="col">Relative error</th><th scope="col">Covariance</th></tr></thead><tbody id="limit-convergence-body"></tbody></table></div>
           <h4>Marginal Binomial-to-Poisson PMFs</h4>
-          <p id="limit-tail-note">A count range based on λ₁ and its Poisson standard deviation will be used. No displayed probabilities are renormalized.</p>
+          <p id="limit-tail-note">The displayed count range is based on λ₁ and its Poisson standard deviation. No displayed probabilities are renormalized.</p>
           <p id="limit-chart-warning" role="status"></p>
           <div class="gbm-chart"><canvas id="limit-chart" role="img" aria-label="Discrete binomial and Poisson marginal probability mass functions" aria-describedby="limit-tail-note">The chart requires Chart.js. The same probabilities are available in the marginal PMF table.</canvas></div>
           <div class="accounts-table-wrapper" tabindex="0" role="region" aria-label="Marginal probability mass function values"><table class="gbm-table"><caption>Displayed discrete PMFs in original probability units</caption><thead><tr><th scope="col">Event count</th><th scope="col">Binomial PMF</th><th scope="col">Poisson PMF</th></tr></thead><tbody id="limit-marginal-body"></tbody></table></div>
@@ -472,7 +473,7 @@
         <div id="conclusions-processes">
           <h3>Exercise 1 — GBM vs Ornstein–Uhlenbeck</h3>
           <p>GBM and OU describe different dynamics. GBM has multiplicative noise and remains positive for S₀&gt;0. Its marginal law is lognormal for positive time and nonzero volatility, and there is no restoring drift toward an equilibrium. OU has additive noise, permits negative values and is mean-reverting for θ&gt;0. Its theoretical mean approaches m and its variance approaches σ²/(2θ); for nonzero noise the limiting marginal law is Gaussian. Individual noisy OU paths continue to fluctuate rather than settling permanently at m.</p>
-          <p>Exact transitions sample the joint process law at grid points, subject to floating-point error. The Itô and integrating-factor proofs above justify the formulas; simulations illustrate them. A finite ensemble produces sampling fluctuations around the theoretical moments. Common random numbers preserve the two marginal laws and intentionally introduce dependence within each GBM/OU pair; distinct pair streams approximate independent replications. Matching numerical volatility values does not imply matching fluctuations because the models use different units and scales.</p>
+          <p>Exact transitions sample the joint process law at grid points, subject to floating-point error. The Itô and integrating-factor proofs above justify the formulas; simulations illustrate them. A finite ensemble produces sampling fluctuations around the theoretical moments. Common random numbers preserve the two marginal laws and intentionally introduce dependence within each GBM/OU pair, without identifying a shared continuous Brownian driver; distinct pair streams approximate independent replications. Matching numerical volatility values does not imply matching fluctuations because the models use different units and scales.</p>
           <p id="scientific-process-parameters"><strong>Fixed configurations:</strong> T=5, N=500, M=200, seed=42. GBM: S₀=100, μ=0.05, σ=0.20. OU: X₀=5, m=0, σ=1; A uses θ=1.5 and B uses θ=3. Each configuration uses the existing paired simulation and the same stream assignment. All 200 paths contribute; empirical variance uses M−1.</p>
           <div class="accounts-table-wrapper"><table class="scientific-wide"><caption>Final-time moments: empirical versus theoretical</caption><thead><tr><th scope="col">Configuration</th><th scope="col">Process</th><th scope="col">Empirical mean</th><th scope="col">Theoretical mean</th><th scope="col">Empirical variance</th><th scope="col">Theoretical variance</th></tr></thead><tbody id="scientific-processes-body"></tbody></table></div>
           <p>For OU, E[X_t]−m=(X₀−m)exp(−θt). Increasing θ at fixed noise intensity shortens the mean-deviation half-life ln(2)/θ and reduces the stationary variance σ²/(2θ). The half-life is not a guaranteed hitting time for an individual path. Finite-time variance and stationary variance are displayed separately.</p>

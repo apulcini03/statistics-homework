@@ -777,7 +777,7 @@ const StochasticProcessesHW10 = (() => {
   function cancelScientificComparisons(){scientificRevision++;return lastScientificResult;}
   function resetScientificComparisons(){cancelScientificComparisons();lastScientificResult=null;return null;}
 
-  return Object.freeze({academicHomework:10,step:7,totalSteps:8,limits,defaults,NumericalError,
+  return Object.freeze({academicHomework:10,step:8,totalSteps:8,limits,defaults,NumericalError,
     validateGBMParameters,createSeededRandom,sampleStandardNormal,gbmExactStep,simulateGBMPath,
     simulateGBMEnsemble,gbmTheoreticalMoments,summarizeGBMEnsemble,runGBMSimulationAsync,cancelGBMSimulation,resetGBMSimulation,
     ouDefaults,ouLimits,validateOUParameters,ouExactStep,simulateOUPath,simulateOUEnsemble,ouTheoreticalMoments,summarizeOUEnsemble,

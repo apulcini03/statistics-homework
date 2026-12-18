@@ -45,7 +45,7 @@ test('HW10 structure: original assignments, three exercises, eight sections and 
   for (const id of ['exercise-1','exercise-2','exercise-3']) assert.match(element(id), /Exercise [123]/);
   const assignment = card('assignment');
   for (const concept of [/Geometric Brownian Motion/,/Ornstein–Uhlenbeck/,/Multinomial/,/Markov/,/Chebyshev/]) assert.match(assignment,concept);
-  assert.match(strip(html), /Step 7 of 8/); assert.match(strip(html), /Back to homepage/);
+  assert.match(strip(html), /Step 8 of 8 — Completed/); assert.match(strip(html), /Back to homepage/);
 });
 
 test('HW10 HTML: balanced elements, unique IDs, accessible references and resolvable local links', () => {
@@ -66,7 +66,7 @@ test('HW10 HTML: balanced elements, unique IDs, accessible references and resolv
 test('HW10 namespace: immutable metadata and GBM/OU APIs are browser-independent; other experiments remain absent', () => {
   const context=vm.createContext({}); new vm.Script(source).runInContext(context);
   const api=vm.runInContext('StochasticProcessesHW10',context);
-  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,7,8]);
+  assert.deepEqual([api.academicHomework,api.step,api.totalSteps],[10,8,8]);
   assert.ok(Object.isFrozen(api));
   for(const name of ['createSeededRandom','sampleStandardNormal','gbmExactStep','simulateGBMPath','simulateGBMEnsemble','gbmTheoreticalMoments','summarizeGBMEnsemble','ouExactStep','simulateOUPath','simulateOUEnsemble','ouTheoreticalMoments','summarizeOUEnsemble','simulatePairedGBMOU','summarizeGBMOUComparison','buildGBMOUComparisonSeries','compareTheoreticalMoments','poissonPMF','binomialPMF','multinomialRareJointPMF','poissonLimitJointPMF','multinomialRareMoments','buildPoissonLimitComparison','summarizePoissonLimit']) assert.equal(typeof api[name],'function');
   assert.equal(api.lastGBMResult,null);assert.equal(api.lastOUResult,null);assert.equal(api.lastComparisonResult,null);assert.equal(api.lastPoissonLimitResult,null);
